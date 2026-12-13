@@ -1,0 +1,155 @@
+/* ==========================================================================
+   Sisonke Community Network — Gemini AI Workspace & Workflow Panels
+   Clean single-elevation hairline surfaces, tabular figures, light/dark parity
+   ========================================================================== */
+
+.ai-panel {
+  border: 1px solid var(--border, rgba(27, 43, 40, 0.14));
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--surface, #ffffff);
+  margin-bottom: 14px;
+}
+
+.ai-panel-subtle {
+  border: 1px solid var(--border, rgba(27, 43, 40, 0.14));
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: rgba(43, 71, 67, 0.04);
+  margin: 10px 0;
+}
+
+.ai-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--ink-muted, #5c706c);
+}
+
+.ai-section-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--teal-deep, #2b4743);
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+  display: block;
+}
+
+.ai-response-surface {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(27, 43, 40, 0.14));
+  background: rgba(43, 71, 67, 0.04);
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.ai-split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.ai-list-clean {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.ai-chart-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.ai-chart-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 180px) 1fr 64px;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.ai-chart-track {
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(43, 71, 67, 0.1);
+  overflow: hidden;
+}
+
+.ai-chart-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--teal-deep, #2b4743);
+}
+
+.ai-notice-bar {
+  font-size: 0.78rem;
+  color: var(--ink-muted, #5c706c);
+  border-top: 1px solid var(--border, rgba(27, 43, 40, 0.12));
+  padding-top: 8px;
+  margin-top: 10px;
+}
+
+.ai-warning-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(216, 162, 42, 0.45);
+  background: rgba(216, 162, 42, 0.1);
+  font-size: 0.84rem;
+  margin-top: 8px;
+}
+
+.ai-risk-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 62, 66, 0.4);
+  background: rgba(220, 62, 66, 0.08);
+  font-size: 0.84rem;
+  margin-top: 8px;
+}
+
+html[data-theme="dark"] .ai-panel,
+html[data-theme="dark"] .ai-panel-subtle,
+html[data-theme="dark"] .ai-response-surface {
+  background: #111c2d;
+  border-color: rgba(148, 179, 174, 0.22);
+  color: #ecf4f2;
+}
+
+html[data-theme="dark"] .ai-panel input,
+html[data-theme="dark"] .ai-panel textarea,
+html[data-theme="dark"] .ai-panel select {
+  background: #0a1220 !important;
+  color: #ecf4f2 !important;
+  -webkit-text-fill-color: #ecf4f2;
+  border-color: rgba(148, 179, 174, 0.34) !important;
+  caret-color: #2dd4bf !important;
+}
+
+html[data-theme="dark"] .ai-panel input::placeholder,
+html[data-theme="dark"] .ai-panel textarea::placeholder {
+  color: #8ba8a2 !important;
+  opacity: 1;
+}
+
+html[data-theme="dark"] .ai-section-label {
+  color: #5eead4;
+}
+
+html[data-theme="dark"] .ai-chart-fill {
+  background: #14968c;
+}
+
+@media print {
+  .sidebar, .top-control-card, .opp-subtabs, .no-print {
+    display: none !important;
+  }
+}
