@@ -32,8 +32,8 @@ $html = preg_replace(
 
 $manifestHref = ($base !== '' ? $base : '') . '/manifest.php';
 $html = preg_replace(
-    '#\bhref=(["\'])/manifest\.json(["\'])#i',
-    'href=$1' . $manifestHref . '$2',
+    '#<link rel=(["\'])manifest\1 href=(["\'])/manifest\.json\2[^>]*>#i',
+    '<link rel="manifest" href="' . $manifestHref . '" crossorigin="use-credentials">',
     $html
 ) ?? $html;
 

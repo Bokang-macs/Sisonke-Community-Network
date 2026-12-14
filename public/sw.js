@@ -1,5 +1,5 @@
 /* Sisonke Community Network — Offline-First Service Worker */
-const CACHE_NAME = 'sisonke-pwa-v21';
+const CACHE_NAME = 'sisonke-pwa-v22';
 const BASE = '__SISONKE_SW_BASE__'.startsWith('__') ? '' : '__SISONKE_SW_BASE__';
 const PUB = '__SISONKE_SW_PUBLIC__'.startsWith('__') ? '' : '__SISONKE_SW_PUBLIC__';
 

@@ -8,6 +8,32 @@ declare(strict_types=1);
  * and hardened headers.
  */
 
+/* ---------- Always answer in JSON, even when something crashes ---------- */
+function sisonke_api_emit_error(string $logLine): void
+{
+    $errorId = substr(bin2hex(random_bytes(4)), 0, 8);
+    error_log("[Sisonke API {$errorId}] {$logLine}");
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+    }
+    echo json_encode([
+        'ok' => false,
+        'error' => 'Something went wrong on the server. Open /api/health to check the database.',
+        'error_id' => $errorId,
+    ]);
+}
+set_exception_handler(static function (Throwable $e): void {
+    sisonke_api_emit_error(get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+});
+register_shutdown_function(static function (): void {
+    $err = error_get_last();
+    if ($err !== null && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        sisonke_api_emit_error('Fatal: ' . $err['message'] . ' @ ' . basename((string) $err['file']) . ':' . $err['line']);
+    }
+});
+
 require_once dirname(__DIR__) . '/config/app.php';
 require_once dirname(__DIR__) . '/config/database.php';
 require_once dirname(__DIR__) . '/includes/helpers.php';
@@ -375,11 +401,37 @@ if ($isMutation) {
 
 /* ---------- Health Check ---------- */
 if ($method === 'GET' && $path === '/health') {
+    $configured = env_val('DB_HOST') !== '';
+    $pdo = sisonke_pdo();
+    $tables = [];
+    if ($pdo !== null) {
+        foreach (['app_state', 'users'] as $tbl) {
+            try {
+                $pdo->query("SELECT 1 FROM {$tbl} LIMIT 1");
+                $tables[$tbl] = true;
+            } catch (Throwable $e) {
+                $tables[$tbl] = false;
+            }
+        }
+    }
+    $problem = null;
+    if (!$configured) {
+        $problem = 'No database settings were found. Upload the settings file as .env (or env) next to index.php. Data is currently kept in a local file, not MySQL.';
+    } elseif ($pdo === null) {
+        $problem = ($GLOBALS['SISONKE_DB_ERROR']['hint'] ?? 'Cannot connect to MySQL.');
+    } elseif (empty($tables['users'])) {
+        $problem = 'Connected, but the users table is missing. Import database/schema.sql in phpMyAdmin.';
+    }
     json_response([
-        'ok' => true,
-        'status' => 'healthy',
+        'ok' => $problem === null,
+        'status' => $problem === null ? 'healthy' : 'needs_attention',
         'runtime' => 'PHP ' . PHP_VERSION,
-        'dbMode' => sisonke_db_mode(),
+        'dbMode' => $pdo !== null ? 'mysql' : ($configured ? 'mysql_unreachable' : 'json_store'),
+        'envFile' => $GLOBALS['SISONKE_ENV_FILE'] ?? null,
+        'dbConfigured' => $configured,
+        'dbErrorCode' => $GLOBALS['SISONKE_DB_ERROR']['code'] ?? null,
+        'tables' => $tables,
+        'problem' => $problem,
         'timestamp' => now_iso(),
     ]);
 }

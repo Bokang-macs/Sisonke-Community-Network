@@ -39,11 +39,52 @@ function sisonke_pdo(): ?PDO
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
-            PDO::ATTR_TIMEOUT => 2,
+            PDO::ATTR_TIMEOUT => 8, // shared hosts can be slow to accept the first connection
         ]);
         return $pdo;
     } catch (Throwable $e) {
+        $GLOBALS['SISONKE_DB_ERROR'] = sisonke_describe_db_error($e);
+        error_log('[Sisonke DB] connect failed: ' . $e->getMessage());
         return null;
+    }
+}
+
+/** Turn a PDO failure into a short code + plain-English fix (never includes the password). */
+function sisonke_describe_db_error(Throwable $e): array
+{
+    $code = (string) ($e instanceof PDOException && isset($e->errorInfo[1]) ? $e->errorInfo[1] : $e->getCode());
+    $state = (string) ($e instanceof PDOException && isset($e->errorInfo[0]) ? $e->errorInfo[0] : '');
+    $hint = 'Check the database settings in .env and that the MySQL server is reachable.';
+    if ($code === '1045') {
+        $hint = 'MySQL rejected the username or password. Copy DB_USER and DB_PASS exactly from the hosting panel into .env.';
+    } elseif ($code === '1049') {
+        $hint = 'Database name not found. DB_NAME must be the full name shown in the hosting panel (with the if0_... prefix).';
+    } elseif (in_array($code, ['2002', '2003', '2006', '2013'], true)) {
+        $hint = 'Cannot reach the MySQL host. Check DB_HOST and DB_PORT; on InfinityFree use the sqlXXX.infinityfree.com host from the panel.';
+    } elseif ($state === '42S02' || $code === '1146') {
+        $hint = 'Tables are missing. Import database/schema.sql (then database/demo.sql) in phpMyAdmin.';
+    }
+    return ['code' => $code !== '' ? $code : 'unknown', 'sqlstate' => $state, 'hint' => $hint];
+}
+
+/** Make sure the table holding live app data exists, so a half-imported database does not break login/registration. */
+function sisonke_ensure_app_state(PDO $pdo): void
+{
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+    try {
+        $pdo->query('SELECT 1 FROM app_state LIMIT 1');
+    } catch (Throwable $e) {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS app_state (
+               id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+               state_json LONGTEXT NOT NULL,
+               updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
     }
 }
 
@@ -148,6 +189,7 @@ final class SisonkeStore
     private static function mysqlState(PDO $pdo, ?callable $mutator): mixed
     {
         require_once SISONKE_ROOT . '/includes/mysql_repo.php';
+        sisonke_ensure_app_state($pdo);
         $select = 'SELECT state_json FROM app_state WHERE id = 1';
         if ($mutator === null) {
             $raw = $pdo->query($select)->fetchColumn();
@@ -184,9 +226,19 @@ final class SisonkeStore
     {
         $pdo = sisonke_pdo();
         if ($pdo === null && env_val('DB_HOST') !== '') {
-            // Never fall back to a local file in production: data would split in two
-            http_response_code(503);
-            exit('Service temporarily unavailable. Please try again shortly.');
+            // Never fall back to a local file in production: data would split in two.
+            // Always answer in JSON so the app can show a real message instead of "Invalid server response".
+            $err = $GLOBALS['SISONKE_DB_ERROR'] ?? ['code' => 'unknown', 'hint' => ''];
+            if (!headers_sent()) {
+                http_response_code(503);
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: no-store');
+            }
+            exit(json_encode([
+                'ok' => false,
+                'error' => 'The database is not reachable right now (code ' . $err['code'] . '). Open /api/health for the fix.',
+                'dbErrorCode' => $err['code'],
+            ]));
         }
         return $pdo;
     }

@@ -11,7 +11,7 @@ $root = __DIR__;
 
 // Block sensitive directories & files
 if (preg_match('#^/(config|includes|services|database|storage|tests)(/|$)#i', $uri) ||
-    preg_match('#^/(\.env|\.git)|(\.(sql|log|bak|sh|sqlite))$#i', $uri)) {
+    preg_match('#^/(\.env|env$|\.git)|(\.(sql|log|bak|sh|sqlite))$#i', $uri)) {
     http_response_code(403);
     exit('Forbidden');
 }

@@ -37,6 +37,7 @@ function sisonke_load_env(?string $envPath = null): void
         : [
             dirname(SISONKE_ROOT) . '/.env', // Preferred: outside web root
             SISONKE_ROOT . '/.env',          // Fallback: protected by .htaccess FilesMatch
+            SISONKE_ROOT . '/env',           // Some zip/FTP tools drop the leading dot
         ];
 
     $file = null;
@@ -47,8 +48,10 @@ function sisonke_load_env(?string $envPath = null): void
         }
     }
     if ($file === null) {
+        $GLOBALS['SISONKE_ENV_FILE'] = null;
         return;
     }
+    $GLOBALS['SISONKE_ENV_FILE'] = basename($file);
 
     $lines = @file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     if (!is_array($lines)) {

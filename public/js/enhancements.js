@@ -3637,3 +3637,29 @@
     }
   });
 })();
+
+/* Mobile menu bars are position:fixed on small screens (see responsive.css);
+   keep the content offset in sync with their real height. */
+(function () {
+  function measure() {
+    var root = document.documentElement;
+    var nav = document.querySelector('.front-navbar');
+    if (nav && nav.offsetHeight) root.style.setProperty('--front-nav-h', nav.offsetHeight + 'px');
+    var bar = document.querySelector('.workspace-mobile-bar');
+    if (bar && bar.offsetHeight) root.style.setProperty('--ws-bar-h', bar.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', measure);
+  window.addEventListener('orientationchange', measure);
+  window.addEventListener('load', measure);
+  document.addEventListener('DOMContentLoaded', measure);
+  if (typeof ResizeObserver === 'function') {
+    var ro = new ResizeObserver(measure);
+    var attach = function () {
+      document.querySelectorAll('.front-navbar, .workspace-mobile-bar').forEach(function (n) { ro.observe(n); });
+      measure();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
+  }
+  // the workspace bar only has a height once it is shown after sign-in
+  setInterval(measure, 1500);
+})();

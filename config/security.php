@@ -58,13 +58,42 @@ function sisonke_destroy_session_cookie(): void
     }
 }
 
+/**
+ * If PHP's session folder is missing or read-only, sessions (and CSRF tokens) are lost
+ * between requests. In that case, keep them in storage/sessions (blocked from HTTP).
+ */
+function sisonke_ensure_session_storage(): void
+{
+    if (ini_get('session.save_handler') !== 'files') {
+        return;
+    }
+    $parts = explode(';', (string) ini_get('session.save_path'));
+    $current = (string) end($parts);
+    if ($current === '') {
+        $current = sys_get_temp_dir();
+    }
+    if (@is_dir($current) && @is_writable($current)) {
+        return;
+    }
+    $fallback = dirname(__DIR__) . '/storage/sessions';
+    if (!is_dir($fallback)) {
+        @mkdir($fallback, 0700, true);
+    }
+    if (is_dir($fallback) && is_writable($fallback)) {
+        session_save_path($fallback);
+    }
+}
+
 function sisonke_start_session(): void
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {
         // Must configure session cookie flags & strict mode BEFORE session_start()
         @ini_set('session.use_strict_mode', '1');
         @ini_set('session.use_only_cookies', '1');
-        session_name('SISONKESESSID');
+        // Separate names for HTTP and HTTPS, so an old or "Secure" cookie left in the
+        // browser cannot block the new one (which shows up as a CSRF error at sign in).
+        session_name(sisonke_is_https() ? 'SISONKE_SID_S' : 'SISONKE_SID');
+        sisonke_ensure_session_storage();
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',

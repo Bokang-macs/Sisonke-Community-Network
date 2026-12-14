@@ -197,7 +197,21 @@ async function api(url, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.csrfToken) headers['X-CSRF-Token'] = state.csrfToken;
   const res = await fetch(url, { credentials: 'same-origin', ...options, headers });
-  const json = await res.json().catch(() => ({ ok: false, error: 'Invalid server response' }));
+  const rawBody = await res.text().catch(() => '');
+  let json;
+  try {
+    json = JSON.parse(rawBody);
+  } catch {
+    const looksLikeHostChallenge = /aes\.js|requires javascript|__test/i.test(rawBody);
+    json = {
+      ok: false,
+      error: looksLikeHostChallenge
+        ? 'The hosting security check interrupted the request. Please reload the page and try again.'
+        : (res.status >= 500
+          ? `The server had a problem (HTTP ${res.status}). Open /api/health to see if the database is connected.`
+          : `Unexpected server response (HTTP ${res.status}).`),
+    };
+  }
   if (json?.csrfToken) {
     state.csrfToken = json.csrfToken;
   }

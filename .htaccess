@@ -5,7 +5,7 @@
 Options -Indexes
 
 # Block hidden files, secrets, SQL dumps, logs, backups, and config files
-<FilesMatch "(^\.env|^\.git|\.(sql|log|bak|sh|sqlite|ini|dist|lock|env|md)$|^composer\.(json|lock)$)">
+<FilesMatch "(^env$|^\.env|^\.git|\.(sql|log|bak|sh|sqlite|ini|dist|lock|env|md)$|^composer\.(json|lock)$)">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
