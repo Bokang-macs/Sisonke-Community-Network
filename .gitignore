@@ -1,0 +1,30 @@
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Sensitive folders
+data/
+storage/
+
+# Logs
+*.log
+
+# Private keys and certificates
+*.pem
+*.key
+
+# Virtual environments
+env/
+venv/
+
+# Dependencies
+vendor/
+node_modules/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

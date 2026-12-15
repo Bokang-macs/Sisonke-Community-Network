@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Sisonke Community Network — Community Intelligence and Resource Distribution Platform for Africa">
+  <meta property="og:title" content="Sisonke Community Network">
+  <meta property="og:description" content="Sisonke Community Network — Community Intelligence and Resource Distribution Platform for Africa">
+  <title>Sisonke Community Network — Learn. Share. Grow.</title>
+  <meta name="theme-color" content="#2b4743">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Sisonke">
+  <link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="/assets/images/logo.png" type="image/png">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sisonke_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/enhancements.css">
+  <link rel="stylesheet" href="/css/communityHub.css">
+  <link rel="stylesheet" href="/css/identitySystem.css">
+  <link rel="stylesheet" href="/css/opportunityNotifications.css">
+  <link rel="stylesheet" href="/css/communitySupport.css">
+  <link rel="stylesheet" href="/css/aiWorkspace.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js" crossorigin="" defer></script>
+  <script src="/js/africaGeo.js" defer></script>
+  <script src="/js/googleMapsConfirm.js" defer></script>
+  <script src="/js/registrationWizard.js" defer></script>
+  <script src="/js/settingsHub.js" defer></script>
+  <script src="/js/adminIdentity.js" defer></script>
+  <script src="/js/aiWorkspace.js" defer></script>
+  <script src="/js/opportunityNotifications.js" defer></script>
+  <script src="/js/communitySupport.js" defer></script>
+  <script src="/js/offlineDrafts.js" defer></script>
+  <script src="/js/connectionsHub.js" defer></script>
+  <script src="/js/profileLock.js" defer></script>
+  <script src="/js/aiHelper.js" defer></script>
+  <script src="/js/app.js" defer></script>
+  <script src="/js/enhancements.js" defer></script>
+  <script src="/js/communityHub.js" defer></script>
+  <script src="/js/i18n.js" defer></script>
+</head>
+<body>
+  <!-- Google Maps Demo Key Quota Warning Banner (shown only if quota/auth failure occurs) -->
+  <div id="gmp-quota-banner" class="gmp-quota-banner" hidden role="alert">
+    <span>
+      Google Maps Platform quota reached. If you are the app owner, visit
+      <a href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors" target="_blank" rel="noopener noreferrer">maps developer site</a>
+      for instructions to update your account.
+    </span>
+  </div>
+
+  <!-- Dimmed Backdrop for Viewport Mobile Navigation Drawers -->
+  <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop" hidden></div>
+
+  <!-- Strict Auth Gate & Front Page -->
+  <div id="auth-gate" class="front-page">
+    <header class="front-navbar" id="top">
+      <a href="#top" class="front-brand">
+        <span class="sisonke-logo-badge logo-animate">
+          <img src="/assets/images/logo.png" alt="Sisonke Community Network logo" width="40" height="40">
+        </span>
+        <span class="whitespace-nowrap">Sisonke Community Network</span>
+      </a>
+
+      <nav class="front-nav-links" aria-label="Landing navigation">
+        <button type="button" class="nav-text-link is-current" data-front-auth="login">Sign In</button>
+        <button type="button" class="nav-text-link" data-front-auth="register">Create Account</button>
+        <a href="#how-it-works" class="nav-text-link">How It Works</a>
+        <a href="#about-sisonke" class="nav-text-link">About</a>
+        <a href="#contact-sisonke" class="nav-text-link">Contact</a>
+      </nav>
+
+      <div class="front-nav-actions">
+        <button type="button" class="theme-orb-btn" data-theme-toggle="1" aria-label="Switch color theme" title="Toggle Dark / Light Mode">
+          <span class="theme-orb-track" aria-hidden="true">
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span class="theme-orb-thumb"></span>
+          </span>
+        </button>
+        <button type="button" id="front-tour-btn" class="btn-outline-light whitespace-nowrap">Guided Tour</button>
+        <button type="button" id="front-mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="front-mobile-drawer">
+          <span class="hamburger-lines" aria-hidden="true"></span>
+          <span>Menu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Responsive Floating Mobile Drawer for Front Page -->
+    <div id="front-mobile-drawer" class="mobile-drawer" hidden>
+      <div class="mobile-drawer-head">
+        <span>Quick Navigation</span>
+        <button type="button" class="drawer-close-btn" data-close-drawers="1" aria-label="Close menu">×</button>
+      </div>
+      <button type="button" class="drawer-link" data-front-auth="login">Sign In</button>
+      <button type="button" class="drawer-link" data-front-auth="register">Create Account</button>
+      <a href="#how-it-works" class="drawer-link">How It Works</a>
+      <a href="#about-sisonke" class="drawer-link">About Sisonke</a>
+      <a href="#contact-sisonke" class="drawer-link">Contact &amp; Creator</a>
+      <button type="button" class="drawer-link" data-open-tour="1">Guided Tour</button>
+    </div>
+
+    <main class="front-main">
+      <section class="front-hero">
+        <!-- Left Hero Narrative & Capability Cards -->
+        <div class="front-hero-left">
+          <div class="front-showcase-card anim-rise">
+            <div class="front-showcase-logo-wrap">
+              <img src="/assets/images/logo.png" alt="Sisonke Community Network — Together We Build Stronger Communities" width="84" height="84">
+            </div>
+            <div>
+              <span class="kicker-teal">LEARN · SHARE · GROW · IDENTIFY · MATCH · DELIVER</span>
+              <p class="front-showcase-copy">
+                Unified community intelligence and accountable resource distribution connecting members, donors, volunteers, and platform administrators (including public oversight &amp; reporting) across Africa.
+              </p>
+            </div>
+          </div>
+
+          <div class="front-headline-wrap anim-rise delay-1">
+            <h1 class="front-headline" id="front-headline-rotator" aria-live="polite">
+              Every community seen, every resource tracked end-to-end.
+            </h1>
+            <div class="front-headline-meta">
+              <span class="live-pulse-dot" aria-hidden="true"></span>
+              <span id="front-headline-counter">01 / 12 · Pan-African Community Intelligence</span>
+            </div>
+          </div>
+
+          <div class="front-capability-grid anim-rise delay-2">
+            <article class="front-cap-card">
+              <h2>Google Maps &amp; Smart Matching</h2>
+              <p>
+                Maps verified food, clothing, and school supply needs without exposing household PII, and calculates transparent allocation matches for coordinator approval.
+              </p>
+            </article>
+            <article class="front-cap-card">
+              <h2>Strict Role Isolation &amp; POPIA Shield</h2>
+              <p>
+                Hardened CSRF cookie sessions, multi-step role onboarding, and personal workspace isolation so actors never access another person's private pages.
+              </p>
+            </article>
+          </div>
+        </div>
+
+        <!-- Right Workspace Access Card -->
+        <div class="front-access-card anim-rise delay-1" id="workspace-access">
+          <span class="kicker-teal">WORKSPACE ACCESS</span>
+          <div class="front-card-top">
+            <h2 id="auth-heading">Sign In</h2>
+            <div class="auth-tabs" role="tablist">
+              <button type="button" class="auth-tab is-active" data-auth-tab="login">Sign In</button>
+              <button type="button" class="auth-tab" data-auth-tab="register">Create Account</button>
+            </div>
+          </div>
+
+          <p id="auth-error" class="form-alert" hidden></p>
+
+          <form id="login-form" class="auth-form">
+            <label>Email Address
+              <input type="email" name="email" autocomplete="email" placeholder="name@organisation.org" required>
+            </label>
+            <label>Password
+              <div class="pwd-input-wrap">
+                <input type="password" id="login-password-input" name="password" autocomplete="current-password" placeholder="Enter your password" required>
+                <button type="button" id="toggle-login-pwd" class="pwd-eye-btn pwd-icon-btn" data-toggle-pwd="login-password-input" aria-label="Show password" aria-pressed="false" title="Show password">
+                  <svg class="eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="eye-closed" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
+            </label>
+            <button type="submit" class="btn-teal-cta full-width">Sign In to Workspace</button>
+
+            <div class="auth-form-foot">
+              <span>Need an account? <button type="button" class="inline-link-btn" data-auth-tab="register">Create Verified Account</button></span>
+              <span class="auth-shield-hint">Anti-Scam &amp; POPIA Protected</span>
+            </div>
+          </form>
+
+          <form id="register-form" class="auth-form" hidden novalidate>
+            <!-- Guided 5-Step Progress Bar -->
+            <div class="reg-wizard-bar">
+              <div class="reg-wizard-steps" role="tablist" aria-label="Registration Steps">
+                <button type="button" class="reg-step-pill is-active" data-step-btn="1">1. Identity</button>
+                <button type="button" class="reg-step-pill" data-step-btn="2">2. Location</button>
+                <button type="button" class="reg-step-pill" data-step-btn="3">3. School/Work</button>
+                <button type="button" class="reg-step-pill" data-step-btn="4">4. Household</button>
+                <button type="button" class="reg-step-pill" data-step-btn="5">5. Verify</button>
+              </div>
+              <div class="reg-progress-track"><div id="reg-progress-fill" class="reg-progress-fill" style="width:20%"></div></div>
+              <div class="reg-assistant-box">
+                <strong>Guided Registration Assistant · Why are we asking this?</strong>
+                <div id="reg-assistant-text">We collect your name, date of birth, and contact info to assign your unique Sisonke ID (SNK-USR), prevent duplicate accounts, and protect anyone under 18.</div>
+              </div>
+              <div id="reg-draft-status" class="meta-line" hidden></div>
+            </div>
+
+            <!-- STEP 1: Personal Identity & Account Credentials -->
+            <div class="reg-step-pane" data-step="1">
+              <div class="form-grid">
+                <label>First Name *
+                  <input type="text" id="reg-first-name" name="first_name" maxlength="80" placeholder="e.g. Lerato">
+                </label>
+                <label>Middle Name (Optional)
+                  <input type="text" id="reg-middle-name" name="middle_name" maxlength="80" placeholder="Optional">
+                </label>
+              </div>
+              <div class="form-grid">
+                <label>Surname *
+                  <input type="text" id="reg-surname" name="surname" maxlength="80" placeholder="e.g. Khumalo">
+                </label>
+                <label>Date of Birth *
+                  <input type="date" id="reg-dob-input" name="date_of_birth">
+                </label>
+              </div>
+              <div id="reg-age-badge" class="reg-age-badge is-adult" hidden></div>
+
+              <div class="form-grid">
+                <label>Gender
+                  <select id="reg-gender-select" name="gender">
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                    <option value="non_binary">Non-binary / Other</option>
+                  </select>
+                </label>
+                <label>Nationality
+                  <input type="text" id="reg-nationality-input" name="nationality" maxlength="80" placeholder="e.g. South African" value="South Africa">
+                </label>
+              </div>
+
+              <label>Email Address *
+                <input type="email" id="reg-email-input" name="email" autocomplete="email" placeholder="name@example.org">
+              </label>
+
+              <div class="form-grid">
+                <label>Password (8+ chars) *
+                  <div class="pwd-input-wrap">
+                    <input type="password" id="reg-password-input" name="password" minlength="8" autocomplete="new-password" placeholder="Create strong password">
+                    <button type="button" id="toggle-reg-pwd" class="pwd-eye-btn pwd-icon-btn" data-toggle-pwd="reg-password-input" aria-label="Show password" aria-pressed="false" title="Show password">
+                      <svg class="eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                      <svg class="eye-closed" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                    </button>
+                  </div>
+                  <div class="pwd-strength-row" aria-live="polite">
+                    <div class="pwd-strength-track"><div id="pwd-strength-bar" class="pwd-strength-bar"></div></div>
+                    <span id="pwd-strength-label" class="pwd-strength-label">Enter 8+ chars</span>
+                  </div>
+                </label>
+                <label>Confirm Password *
+                  <div class="pwd-input-wrap">
+                    <input type="password" id="reg-password-confirm" name="confirm_password" minlength="8" autocomplete="new-password" placeholder="Re-enter password">
+                    <button type="button" id="toggle-reg-pwd-confirm" class="pwd-eye-btn pwd-icon-btn" data-toggle-pwd="reg-password-confirm" aria-label="Show confirm password" aria-pressed="false" title="Show confirm password">
+                      <svg class="eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                      <svg class="eye-closed" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                    </button>
+                  </div>
+                  <span id="pwd-match-status" class="meta-line" aria-live="polite" style="display:block;margin-top:4px">Must match password above</span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <label>Mobile Number *
+                  <input type="tel" id="reg-phone-input" name="phone" placeholder="+27 82 000 0000">
+                </label>
+                <label>Alternative Contact (Optional)
+                  <input type="tel" id="reg-alt-phone-input" name="alt_phone" placeholder="Optional backup phone">
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <label>Profile Picture (Optional, max 150 KB)
+                  <input type="file" id="reg-avatar-file" accept="image/png,image/jpeg,image/webp">
+                  <input type="hidden" id="reg-avatar-data" value="">
+                  <span id="reg-avatar-status" class="meta-line"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- STEP 2: 54-Country African Location Hierarchy & Current Life Status -->
+            <div class="reg-step-pane" data-step="2" hidden>
+              <div class="form-grid">
+                <label>Country of Residence (Select or Type Manually) *
+                  <select name="country_name" id="reg-country-select">
+                    <option value="South Africa" selected>South Africa</option>
+                  </select>
+                </label>
+                <label><span id="reg-admin-region-label">Province / Region / County</span> *
+                  <input type="text" name="province_name" id="reg-province-input" autocomplete="off" autocapitalize="words" placeholder="Type your province / region">
+                </label>
+              </div>
+              <div id="reg-country-manual-wrap" class="form-grid" hidden style="margin-top:6px">
+                <label>Enter Country Name Manually (Any Case) *
+                  <input type="text" id="reg-country-manual" name="country_manual" maxlength="100" placeholder="e.g. Botswana, Namibia, United Kingdom">
+                </label>
+              </div>
+
+              <div id="reg-country-lang-card" class="country-lang-card" aria-live="polite">
+                <div class="country-lang-head">
+                  <span id="reg-country-region-badge" class="country-region-chip">Southern Africa</span>
+                  <button type="button" id="open-africa-explorer-btn" class="inline-link-btn">Browse All 54 Countries &amp; Languages</button>
+                </div>
+                <div class="country-lang-lines">
+                  <div><strong>Official:</strong> <span id="reg-country-official-langs">English, Afrikaans, isiZulu, isiXhosa</span></div>
+                  <div><strong>Widely spoken:</strong> <span id="reg-country-widely-langs">All 11 official written languages</span></div>
+                </div>
+                <label class="reg-pref-lang-label">Preferred Language / Dialect
+                  <input type="text" name="preferred_language" id="reg-preferred-language" list="country-lang-suggestions" placeholder="e.g. isiZulu, Swahili, French, Arabic" value="English">
+                  <datalist id="country-lang-suggestions"></datalist>
+                </label>
+              </div>
+
+              <div class="role-details-box settlement-location-box">
+                <div class="settlement-box-head">
+                  <p class="role-details-title" style="margin:0">Select Place Type &amp; Type Your Local Area</p>
+                  <button type="button" id="reg-use-gps-btn" class="btn-subtle reg-gps-btn" title="Share your device location (only if you allow it)">Share my location</button>
+                </div>
+                <input type="hidden" name="settlement_type" id="reg-settlement-type" value="village">
+                <input type="hidden" name="ward_name" id="reg-ward-input" value="">
+                <input type="hidden" name="township_name" id="reg-township-input" value="">
+                <input type="hidden" name="village_name" id="reg-village-input" value="">
+                <input type="hidden" name="latitude" id="reg-settlement-lat" value="">
+                <input type="hidden" name="longitude" id="reg-settlement-lng" value="">
+                <input type="hidden" name="google_place_id" id="reg-google-place-id" value="">
+                <input type="hidden" name="formatted_address" id="reg-formatted-address" value="">
+                <input type="hidden" name="location_confirmed" id="reg-location-confirmed" value="0">
+                <input type="hidden" name="location_granularity" id="reg-location-granularity" value="">
+                <input type="hidden" name="gemini_verified" id="reg-gemini-verified" value="0">
+                <input type="hidden" name="gemini_verification_note" id="reg-gemini-note" value="">
+                <div class="settlement-pills-grid" id="reg-settlement-pills" role="group" aria-label="Select place type">
+                  <button type="button" class="settlement-pill is-active" data-settle-type="village">Village</button>
+                  <button type="button" class="settlement-pill" data-settle-type="township">Township</button>
+                  <button type="button" class="settlement-pill" data-settle-type="ward">Ward</button>
+                  <button type="button" class="settlement-pill" data-settle-type="suburb">Suburb</button>
+                  <button type="button" class="settlement-pill" data-settle-type="settlement">Settlement</button>
+                </div>
+                <div class="form-grid">
+                  <label><span id="reg-subadmin-label">District / Municipality</span>
+                    <input type="text" name="district_name" id="reg-district-input" maxlength="120" autocomplete="off" placeholder="Type your district / municipality">
+                  </label>
+                  <label><span id="reg-place-type-label">Village Name</span> *
+                    <input type="text" name="settlement_name" id="reg-settlement-name" maxlength="160" autocomplete="off" autocapitalize="words" placeholder="Type the name of your area">
+                  </label>
+                </div>
+                <div id="reg-settlement-match-badge" class="settlement-match-badge" hidden aria-live="polite"></div>
+                <div id="reg-gps-status" class="meta-line" hidden></div>
+                
+              </div>
+
+              <div class="role-details-box" style="margin-top:10px">
+                <p class="role-details-title">Current Life Status (Select 1 option) *</p>
+                <div id="reg-life-status-grid" class="life-status-grid" role="radiogroup" aria-label="Current Life Status"></div>
+                <div id="reg-life-status-other-wrap" hidden style="margin-top:8px">
+                  <label>Please explain your Current Life Status *
+                    <input type="text" id="reg-life-status-other-text" name="life_status_other" maxlength="180" placeholder="Describe your current situation (e.g. Caregiver, Apprenticeship, Retired, Gap Year)">
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 3: Education & School/Institution Employment (Strictly Separated) -->
+            <div class="reg-step-pane" data-step="3" hidden>
+              <div class="form-grid" style="margin-bottom:8px">
+                <label class="consent-row"><input type="checkbox" id="reg-force-show-edu"> <span>Include Student / Learner Details</span></label>
+                <label class="consent-row"><input type="checkbox" id="reg-force-show-emp"> <span>Include Work / Employment Details</span></label>
+              </div>
+
+              <div id="reg-education-section" class="role-details-box" hidden>
+                <p class="role-details-title">Student / Learner Details (Pending Verification)</p>
+                <div class="form-grid">
+                  <label>Education Category
+                    <select id="reg-edu-category">
+                      <option value="primary">Primary School</option>
+                      <option value="secondary" selected>Secondary / High School</option>
+                      <option value="tertiary">Tertiary (University / College / TVET)</option>
+                    </select>
+                  </label>
+                  <label>Institution Type
+                    <select id="reg-edu-subtype">
+                      <option value="Public">Public</option>
+                      <option value="Private">Private</option>
+                      <option value="University">University</option>
+                      <option value="TVET">TVET / Technical</option>
+                      <option value="College">College</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </label>
+                </div>
+                <label>Search or Enter School / College / University Name
+                  <input type="hidden" id="reg-edu-inst-id" value="">
+                  <input type="text" id="reg-edu-inst-name" maxlength="180" autocomplete="off" placeholder="Type your school / institution name">
+                  <div id="reg-edu-inst-results" class="inst-picker-results" hidden></div>
+                </label>
+                <div class="form-grid">
+                  <label>Grade / Year / Level
+                    <input type="text" id="reg-edu-grade" placeholder="e.g. Grade 11 or 2nd Year">
+                  </label>
+                  <label>Field / Course (Tertiary/TVET)
+                    <input type="text" id="reg-edu-field" placeholder="e.g. Nursing, Computer Science">
+                  </label>
+                </div>
+                <div class="form-grid">
+                  <label>Student / Learner Number (Optional)
+                    <input type="text" id="reg-edu-student-num" placeholder="e.g. UMP2026041">
+                  </label>
+                  <label>Institution Email (Optional)
+                    <input type="email" id="reg-edu-inst-email" placeholder="student@university.ac.za">
+                  </label>
+                </div>
+                <div class="form-grid">
+                  <label>Enrollment Status
+                    <select id="reg-edu-status">
+                      <option value="enrolled">Currently Enrolled</option>
+                      <option value="admitted">Admitted / Starting Soon</option>
+                      <option value="graduated">Recently Graduated</option>
+                      <option value="paused">Paused / Seeking Support</option>
+                    </select>
+                  </label>
+                  <label>Verification Method
+                    <select id="reg-edu-verif-method">
+                      <option value="student_id_number">Student ID Number</option>
+                      <option value="institution_email">Institution Email</option>
+                      <option value="student_card">Student Card Upload</option>
+                      <option value="supporting_document">Supporting Letter / Document</option>
+                      <option value="admin_verification">Admin / School Verification</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div id="reg-employment-section" class="role-details-box" style="margin-top:10px" hidden>
+                <p class="role-details-title">Work &amp; Educational Institution Employment (Kept Separate from Student Records)</p>
+                <div class="form-grid">
+                  <label>Employment Status
+                    <select id="reg-emp-status">
+                      <option value="employed">Employed</option>
+                      <option value="self_employed">Self-Employed</option>
+                      <option value="part_time">Part-Time / Casual</option>
+                    </select>
+                  </label>
+                  <label>Occupation / Job Title
+                    <input type="text" id="reg-emp-occupation" placeholder="e.g. High School Teacher, Nurse, Artisan">
+                  </label>
+                </div>
+                <label>Employer / Organisation Name
+                  <input type="text" id="reg-emp-name" placeholder="e.g. Matsulu Secondary School or Employer Name">
+                </label>
+
+                <label class="consent-row" style="margin-top:8px">
+                  <input type="checkbox" id="reg-works-at-school">
+                  <span>I work at a school, college, or university (Teacher, Lecturer, Staff, etc.)</span>
+                </label>
+
+                <div id="reg-school-employee-fields" class="stack-sm" style="margin-top:8px" hidden>
+                  <div class="form-grid">
+                    <label>Education Staff Role
+                      <select id="reg-edu-role-type">
+                        <option value="Teacher">Teacher</option>
+                        <option value="Lecturer">Lecturer</option>
+                        <option value="School administrator">School administrator</option>
+                        <option value="Principal">Principal</option>
+                        <option value="Teaching assistant">Teaching assistant</option>
+                        <option value="Support staff">Support staff</option>
+                        <option value="Security personnel">Security personnel</option>
+                        <option value="Cleaner">Cleaner</option>
+                        <option value="Other educational employee">Other educational employee</option>
+                      </select>
+                    </label>
+                    <label>School / College / University Where You Work
+                      <input type="hidden" id="reg-emp-inst-id" value="">
+                      <input type="text" id="reg-emp-inst-name" autocomplete="off" placeholder="Type your school / university name">
+                      <div id="reg-emp-inst-results" class="inst-picker-results" hidden></div>
+                    </label>
+                  </div>
+                  <div id="reg-edu-emp-relation-row" hidden>
+                    <label>Your Dual Relationship at Institutions
+                      <select id="reg-edu-emp-rel">
+                        <option value="both">Both studying AND working at an educational institution</option>
+                        <option value="employee_only">Educational employee only</option>
+                        <option value="student_only">Student only</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 4: Minor Guardian Link OR Adult Parent/Guardian + Children + Household -->
+            <div class="reg-step-pane" data-step="4" hidden>
+              <div id="reg-minor-guardian-panel" class="role-details-box" hidden>
+                <p class="role-details-title">Minor Protection (Under 18) — Parent / Legal Guardian Required</p>
+                <p class="meta-line">Accounts under 18 have minor-restricted privileges and require verified parent or legal guardian details and consent.</p>
+                <div class="form-grid">
+                  <label>Parent / Guardian Full Name *
+                    <input type="text" id="reg-minor-guardian-name" placeholder="Full name of parent or legal guardian">
+                  </label>
+                  <label>Parent / Guardian Contact *
+                    <input type="tel" id="reg-minor-guardian-contact" placeholder="+27 82 000 0000">
+                  </label>
+                </div>
+                <label>Relationship
+                  <select id="reg-minor-guardian-rel">
+                    <option value="parent">Parent</option>
+                    <option value="legal_guardian">Legal Guardian</option>
+                    <option value="caregiver">Authorized Caregiver</option>
+                  </select>
+                </label>
+                <label class="consent-row" style="margin-top:6px">
+                  <input type="checkbox" id="reg-minor-guardian-consent">
+                  <span>Parent / legal guardian has reviewed and consented to this minor registering on Sisonke Community Network.</span>
+                </label>
+              </div>
+
+              <div id="reg-adult-guardian-panel">
+                <div class="role-details-box">
+                  <p class="role-details-title">Are you a parent or legal guardian registering children?</p>
+                  <div style="display:flex;gap:14px;margin-bottom:8px">
+                    <label class="consent-row"><input type="radio" name="is_parent_or_guardian" value="no" checked> <span>No (Individual / No dependants to add now)</span></label>
+                    <label class="consent-row"><input type="radio" name="is_parent_or_guardian" value="yes"> <span>Yes, add my children / dependants</span></label>
+                  </div>
+                  <div id="reg-children-repeater-wrap" hidden>
+                    <div id="reg-children-list"></div>
+                    <button type="button" id="reg-add-child-btn" class="btn-subtle">+ Add Another Child / Dependant</button>
+                  </div>
+                </div>
+
+                <div class="role-details-box" style="margin-top:10px">
+                  <p class="role-details-title">Household Summary (Optional / Skippable)</p>
+                  <div class="form-grid">
+                    <label>Total Household Size<input type="number" id="reg-hh-size" min="1" max="30" value="1"></label>
+                    <label>Adults in Household<input type="number" id="reg-hh-adults" min="1" max="20" value="1"></label>
+                  </div>
+                  <div class="form-grid">
+                    <label>Children in Household<input type="number" id="reg-hh-children" min="0" max="20" value="0"></label>
+                    <label>Unemployed Adults<input type="number" id="reg-hh-unemployed" min="0" max="20" value="0"></label>
+                  </div>
+                  <div class="form-grid">
+                    <label>Students in Household<input type="number" id="reg-hh-students" min="0" max="20" value="0"></label>
+                    <label>Need Food Assistance?
+                      <select id="reg-hh-food-need">
+                        <option value="skip">Prefer not to say / Skip for now</option>
+                        <option value="no">No</option>
+                        <option value="yes">Yes, household needs food support</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 5: Role, Country-Appropriate ID Verification & Consent -->
+            <div class="reg-step-pane" data-step="5" hidden>
+              <div class="role-picker-section">
+                <label for="reg-role-select">Account Role (Select an Option) *
+                  <select name="role_slug" id="reg-role-select">
+                    <option value="" disabled selected>Choose your role...</option>
+                    <option value="community_member">Community Member</option>
+                    <option value="donor">Donor</option>
+                    <option value="volunteer">Volunteer</option>
+                  </select>
+                </label>
+              </div>
+
+              <!-- Dynamic Role-Specific Onboarding Fields -->
+              <div id="role-specific-fields" class="role-details-box" aria-live="polite"></div>
+
+              <!-- Country-Appropriate Identity Verification Block -->
+              <div class="role-details-box anti-scam-box">
+                <p class="role-details-title">Identity Verification &amp; Duplicate Protection</p>
+                <div class="form-grid">
+                  <label>Identification Document Type
+                    <select name="id_type" id="reg-id-type">
+                      <option value="national_id">National ID Number</option>
+                      <option value="passport">Passport Number</option>
+                      <option value="birth_certificate">Birth Certificate</option>
+                      <option value="community_voucher">Ward / Community Voucher</option>
+                    </select>
+                  </label>
+                  <label>ID Number (Encrypted/Hashed on Server)
+                    <input type="text" id="reg-national-id-input" maxlength="40" placeholder="Full ID or voucher code">
+                  </label>
+                </div>
+                <div class="form-grid">
+                  <label>Last 4–6 Reference Digits *
+                    <input type="text" name="id_last4" id="reg-id-last4" minlength="4" maxlength="6" placeholder="e.g. 4821">
+                  </label>
+                  <label>Physical Area / Street / Ward *
+                    <input type="text" name="physical_area" maxlength="140" placeholder="e.g. Matsulu Ext 2, Stand 142">
+                  </label>
+                </div>
+                <div class="form-grid">
+                  <label>Local Reference Person (Optional)
+                    <input type="text" name="reference_name" maxlength="120" placeholder="e.g. Neighbour / Ward Coordinator">
+                  </label>
+                  <label>Reference Phone (Optional)
+                    <input type="tel" name="reference_phone" maxlength="40" placeholder="+27 82 000 0000">
+                  </label>
+                </div>
+                <label class="consent-row">
+                  <input type="checkbox" id="reg-anti-scam-checkbox" name="anti_scam_pledge" value="1">
+                  <span>I confirm my details are genuine and understand fraudulent or duplicate submissions lead to immediate review/suspension.</span>
+                </label>
+              </div>
+
+              <div id="popia-consent-card" class="popia-consent-card is-locked">
+                <label class="consent-row">
+                  <input type="checkbox" id="reg-popia-checkbox" name="popia_consent" value="1">
+                  <span>I consent to Sisonke Community Network POPIA / African data protection rules and private household isolation terms.</span>
+                </label>
+                <span id="popia-status-text" class="popia-status-badge">Select role, confirm honesty pledge &amp; consent to proceed</span>
+              </div>
+            </div>
+
+            <!-- Wizard Navigation -->
+            <div class="reg-wizard-nav">
+              <div style="display:flex;gap:8px">
+                <button type="button" id="reg-prev-btn" class="btn-subtle" hidden>&larr; Back</button>
+                <button type="button" id="reg-save-draft-btn" class="btn-subtle">Save Draft</button>
+              </div>
+              <button type="button" id="reg-next-btn" class="btn-teal-cta">Next Step &rarr;</button>
+              <button type="submit" id="reg-submit-btn" class="btn-teal-cta" disabled hidden>Confirm Consent to Proceed</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- How It Works & About Band -->
+      <section id="how-it-works" class="front-info-band">
+        <div class="front-info-grid">
+          <div id="about-sisonke" class="front-info-block">
+            <span class="kicker-teal">01 · COMMUNITY INTELLIGENCE</span>
+            <h3>Built for Africa's Frontline Support Ecosystem</h3>
+            <p>
+              Across provinces and districts, food parcels, winter clothing, school kits, and youth opportunities often miss the communities waiting longest. Sisonke unites community assessments, verified donations, and impact delivery in one accountable workspace.
+            </p>
+          </div>
+          <div class="front-info-block">
+            <span class="kicker-teal">02 · SMART MATCHING &amp; GEMINI AI</span>
+            <h3>Verified Accountability &amp; Live Maps</h3>
+            <p>
+              Every donation receives a traceable reference number, human-in-the-loop smart matching explains prioritisation scores, and AI intelligence delivers transparent insights alongside live interactive JavaScript ward maps.
+            </p>
+          </div>
+          <div id="contact-sisonke" class="front-info-block">
+            <span class="kicker-teal">03 · PARTNERSHIPS &amp; CREATOR</span>
+            <h3>Connect With the Creator</h3>
+            <p>
+              Interested in partnering, deploying Sisonke for your community or NGO, or viewing the developer portfolio? Visit
+              <a href="https://givenmachete.netlify.app" target="_blank" rel="noopener noreferrer" class="accent-link">Rotondwa Given Machete</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Front Page Footer -->
+    <div id="front-footer-mount"></div>
+  </div>
+
+  <!-- Main Workspace Shell: Hidden until authenticated -->
+  <div id="workspace" class="workspace-outer" hidden>
+    <div class="workspace-frame">
+      <!-- Mobile Workspace Top Bar (visible on mobile/tablet <= 900px) -->
+      <div class="workspace-mobile-bar">
+        <div class="mobile-brand-lockup">
+          <span class="sisonke-logo-badge small">
+            <img src="/assets/images/logo.png" alt="Sisonke logo" width="32" height="32">
+          </span>
+          <span>Sisonke Community Network</span>
+        </div>
+        <div class="mobile-bar-actions">
+          <button type="button" class="theme-orb-btn compact" data-theme-toggle="1" aria-label="Switch color theme" title="Toggle Dark / Light Mode">
+            <span class="theme-orb-track" aria-hidden="true">
+              <svg class="theme-icon-sun" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg class="theme-icon-moon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+              <span class="theme-orb-thumb"></span>
+            </span>
+          </button>
+          <button type="button" id="ws-mobile-menu-btn" class="mobile-menu-btn dark" aria-label="Toggle workspace menu" aria-expanded="false" aria-controls="ws-mobile-drawer">
+            <span class="hamburger-lines" aria-hidden="true"></span>
+            <span>Menu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Workspace Nav Drawer -->
+      <nav id="ws-mobile-drawer" class="ws-mobile-drawer" aria-label="Mobile workspace navigation" hidden></nav>
+
+      <div class="workspace-shell">
+        <!-- Left Forest-Teal Sidebar -->
+        <aside class="sidebar">
+          <div class="sidebar-brand">
+            <span class="sisonke-logo-badge logo-animate">
+              <img src="/assets/images/logo.png" alt="Sisonke Community Network logo" width="44" height="44">
+            </span>
+            <div>
+              <strong class="sidebar-brand-title">Sisonke Community Network</strong>
+              <span class="sidebar-brand-sub">Learn · Share · Grow</span>
+            </div>
+          </div>
+
+          <div class="sidebar-user">
+            <div class="avatar-ring">
+              <span id="sidebar-avatar">SC</span>
+            </div>
+            <div class="sidebar-user-meta">
+              <strong id="sidebar-user-name">User</strong>
+              <span id="sidebar-user-role">Role</span>
+              <span id="sidebar-verif-badge" class="verif-pill">Pending</span>
+            </div>
+          </div>
+
+          <div id="sidebar-role-switcher" class="sidebar-role-switcher" hidden>
+            <label for="sidebar-role-select" class="sidebar-role-label">Switch Active Role</label>
+            <select id="sidebar-role-select" class="sidebar-role-select" aria-label="Switch account role">
+              <option value="community_member">Community Member</option>
+              <option value="donor">Donor</option>
+              <option value="volunteer">Volunteer</option>
+            </select>
+          </div>
+
+          <nav id="sidebar-nav" class="sidebar-nav" aria-label="Primary navigation">
+            <button type="button" class="nav-item is-active" data-view="overview"><span class="nav-title">Dashboard</span><small class="nav-sub">Overview, trends &amp; gaps</small></button>
+            <button type="button" class="nav-item" data-view="profile"><span class="nav-title">My Profile &amp; Bio</span><small class="nav-sub">Identity, role &amp; records</small></button>
+            <button type="button" class="nav-item" data-view="notifications"><span class="nav-title">Notification Centre</span><small class="nav-sub">Live alerts &amp; preferences</small></button>
+            <button type="button" class="nav-item" data-view="admin_approvals"><span class="nav-title">Approvals &amp; Appeals</span><small class="nav-sub">Accept or reject all items</small></button>
+            <button type="button" class="nav-item" data-view="household"><span class="nav-title">Household &amp; Dependants</span><small class="nav-sub">Family size &amp; care needs</small></button>
+            <button type="button" class="nav-item" data-view="schemes"><span class="nav-title">Schemes Directory</span><small class="nav-sub">Grants &amp; food relief</small></button>
+            <button type="button" class="nav-item" data-view="eligibility"><span class="nav-title">Am I Eligible?</span><small class="nav-sub">Quick grant checker</small></button>
+            <button type="button" class="nav-item" data-view="discover"><span class="nav-title">Discover Needs</span><small class="nav-sub">Filter urgent relief calls</small></button>
+            <button type="button" class="nav-item" data-view="needs_search"><span class="nav-title">Needs &amp; Safe Contact</span><small class="nav-sub">Zero-PII search &amp; consent chat</small></button>
+            <button type="button" class="nav-item" data-view="communities"><span class="nav-title">Communities &amp; Needs</span><small class="nav-sub">Struggling wards &amp; scores</small></button>
+            <button type="button" class="nav-item" data-view="organisations"><span class="nav-title">Organisations &amp; Hubs</span><small class="nav-sub">Verified partner depots</small></button>
+            <button type="button" class="nav-item" data-view="assistance"><span class="nav-title">Assistance Queue</span><small class="nav-sub">Incoming community requests</small></button>
+            <button type="button" class="nav-item" data-view="donations"><span class="nav-title">Donations</span><small class="nav-sub">Inventory &amp; contributions</small></button>
+            <button type="button" class="nav-item" data-view="impact_stories"><span class="nav-title">Impact Stories</span><small class="nav-sub">Zero-PII community outcomes</small></button>
+            <button type="button" class="nav-item" data-view="matching"><span class="nav-title">Resource Matching</span><small class="nav-sub">Smart supply allocation</small></button>
+            <button type="button" class="nav-item" data-view="distributions"><span class="nav-title">Distributions</span><small class="nav-sub">Dispatched field deliveries</small></button>
+            <button type="button" class="nav-item" data-view="distribution_dashboard"><span class="nav-title">Donation Distribution</span><small class="nav-sub">End-to-end delivery flow</small></button>
+            <button type="button" class="nav-item" data-view="opportunities"><span class="nav-title">Opportunities Hub</span><small class="nav-sub">Drives, skills &amp; matching</small></button>
+            <button type="button" class="nav-item" data-view="notification_admin"><span class="nav-title">Moderation &amp; Alerts Hub</span><small class="nav-sub">Broadcasts &amp; safety review</small></button>
+            <button type="button" class="nav-item" data-view="volunteers"><span class="nav-title">Volunteers &amp; Skills</span><small class="nav-sub">Field team assignments</small></button>
+            <button type="button" class="nav-item" data-view="appeals"><span class="nav-title">Appeals &amp; Fairness</span><small class="nav-sub">Eligibility dispute review</small></button>
+            <button type="button" class="nav-item" data-view="safety"><span class="nav-title">Safety &amp; Protection</span><small class="nav-sub">Scam alerts &amp; reporting</small></button>
+            <button type="button" class="nav-item" data-view="analytics"><span class="nav-title">Impact Analytics</span><small class="nav-sub">Line trends &amp; exports</small></button>
+            <button type="button" class="nav-item" data-view="security"><span class="nav-title">Security &amp; Threat Intel</span><small class="nav-sub">AAA checks &amp; anomaly log</small></button>
+            <button type="button" class="nav-item" data-view="identity_admin"><span class="nav-title">Identity &amp; Verification Hub</span><small class="nav-sub">Approve members &amp; orgs</small></button>
+            <button type="button" class="nav-item" data-view="assistant"><span class="nav-title">AI Intelligence</span><small class="nav-sub">Briefings &amp; report export</small></button>
+            <button type="button" class="nav-item" data-view="audit"><span class="nav-title">Transparency &amp; Audit</span><small class="nav-sub">AAA trail &amp; official logs</small></button>
+            <button type="button" class="nav-item" data-view="settings"><span class="nav-title">Settings &amp; Preferences</span><small class="nav-sub">Security, alerts &amp; exports</small></button>
+          </nav>
+
+          <div class="sidebar-footer">
+            <div class="sidebar-network-box">
+              <span class="sidebar-network-label"><span class="live-pulse-dot" aria-hidden="true"></span>Active Africa Network</span>
+              <div class="sidebar-network-stats">
+                <span id="sidebar-comm-count">0 communities</span>
+                <span aria-hidden="true">·</span>
+                <span>Live platform</span>
+              </div>
+            </div>
+            <div class="sidebar-footer-actions">
+              <button type="button" id="sidebar-theme-toggle" class="btn-sidebar-theme" data-theme-toggle="1" aria-label="Toggle dark or light theme">
+                <span class="sidebar-theme-dot" aria-hidden="true"></span>
+                <span class="sidebar-theme-label">Switch to Light Mode</span>
+              </button>
+              <button type="button" id="role-guide-btn" class="btn-sidebar-theme">My responsibilities</button>
+              <button type="button" id="logout-btn" class="btn-sidebar-logout">Sign out</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main Light Canvas -->
+        <main class="main-canvas">
+          <header class="top-control-card">
+            <div class="top-control-row">
+              <div class="filter-inputs">
+                <div class="input-chip">
+                  <label class="sr-only" for="filter-search">Search community</label>
+                  <input id="filter-search" type="search" placeholder="Search community, district or country">
+                </div>
+                <div class="input-chip">
+                  <label class="sr-only" for="filter-country">Country</label>
+                  <select id="filter-country">
+                    <option value="">All Countries</option>
+                    <option value="South Africa">South Africa</option>
+                    <option value="Kenya">Kenya</option>
+                    <option value="Nigeria">Nigeria</option>
+                    <option value="Zimbabwe">Zimbabwe</option>
+                  </select>
+                </div>
+                <div class="input-chip">
+                  <label class="sr-only" for="filter-status">Urgency</label>
+                  <select id="filter-status">
+                    <option value="">All Urgency Levels</option>
+                    <option value="urgent_food">Red · Urgent Food Need</option>
+                    <option value="high_clothing">Orange · High Clothing Need</option>
+                    <option value="moderate">Yellow · Moderate Need</option>
+                    <option value="recently_supported">Green · Recently Supported</option>
+                  </select>
+                </div>
+              </div>
+              <div class="top-control-actions ws-toolbar-cluster">
+                <button type="button" class="theme-orb-btn compact" data-theme-toggle="1" aria-label="Switch color theme" title="Toggle Dark / Light Mode">
+                  <span class="theme-orb-track" aria-hidden="true">
+                    <svg class="theme-icon-sun" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg class="theme-icon-moon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <span class="theme-orb-thumb"></span>
+                  </span>
+                </button>
+                <div class="notif-wrap">
+                  <button type="button" id="notif-bell-btn" class="ws-icon-btn" aria-label="Notifications" aria-expanded="false" title="Live Notifications">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    <span id="notif-badge" class="notif-badge" hidden>0</span>
+                  </button>
+                  <div id="notif-popover" class="notif-popover" hidden>
+                    <div class="notif-popover-head">
+                      <strong>Live Notifications</strong>
+                      <div style="display:flex;gap:8px;align-items:center">
+                        <button type="button" id="notif-open-centre" class="inline-link-btn">Notification Centre</button>
+                        <button type="button" id="notif-mark-all" class="inline-link-btn">Mark all read</button>
+                      </div>
+                    </div>
+                    <div id="notif-list" class="notif-list"></div>
+                  </div>
+                </div>
+                <button type="button" id="ws-tour-btn" class="ws-icon-btn" aria-label="Open Guided Tour" title="Interactive Guided Tour">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                </button>
+                <button type="button" id="primary-cta-btn" class="btn-gold whitespace-nowrap">Request Assistance</button>
+              </div>
+            </div>
+
+            <div class="top-tabs-row">
+              <div class="segmented-tabs" role="tablist">
+                <button type="button" class="seg-tab is-active" data-quick-filter="all">All Communities</button>
+                <button type="button" class="seg-tab" data-quick-filter="urgent_food">Urgent Needs</button>
+                <button type="button" class="seg-tab" data-quick-filter="recently_supported">Recently Supported</button>
+              </div>
+              <div class="top-meta-summary">
+                <span id="top-view-title">Community Intelligence Overview</span>
+                <span aria-hidden="true">·</span>
+                <span id="top-role-badge">Role</span>
+              </div>
+            </div>
+          </header>
+
+          <div id="toast-banner" class="toast-banner" hidden role="status"></div>
+          <div id="offline-draft-queue-bar" hidden></div>
+
+          <!-- Asymmetric 2-Column Content Grid -->
+          <div class="workspace-grid">
+            <section id="view-container" class="primary-column" aria-live="polite"></section>
+
+            <!-- Right Forest-Teal Interactive JavaScript Map & Community Solidarity Panel -->
+            <aside class="map-panel" aria-label="Community Needs Map">
+              <div class="map-panel-header">
+                <div>
+                  <span class="map-kicker">Interactive JS Geo-Intelligence</span>
+                  <h2 class="map-title">Africa Relief &amp; Hub Map</h2>
+                </div>
+                <span class="map-privacy-note">Approx. pins · No PII</span>
+              </div>
+
+              <!-- Live Place Search & Geolocation Bar -->
+              <div class="map-geo-controls">
+                <div class="map-search-box">
+                  <input type="search" id="map-place-search" placeholder="Identify city, ward, town, or hub..." autocomplete="off" aria-label="Search place on map">
+                  <div id="map-place-results" class="map-place-results" hidden></div>
+                </div>
+                <div class="map-geo-row">
+                  <button type="button" id="map-near-me-btn" class="map-chip-btn" title="Use browser geolocation">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                    <span>Near Me</span>
+                  </button>
+                  <select id="map-radius-select" class="map-radius-select" aria-label="Search radius">
+                    <option value="">Any distance</option>
+                    <option value="10">Within 10 km</option>
+                    <option value="20">Within 20 km</option>
+                    <option value="50">Within 50 km</option>
+                    <option value="150">Within 150 km</option>
+                  </select>
+                  <select id="map-layer-filter" class="map-radius-select" aria-label="Filter map layers">
+                    <option value="all">All Layers</option>
+                    <option value="communities">Communities</option>
+                    <option value="verified_organisation">Verified NGOs</option>
+                    <option value="collection_point">Drop-off Points</option>
+                    <option value="distribution_centre">Dist. Depots</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Interactive Google Maps / Fallback Leaflet Map Container -->
+              <div class="google-map-wrapper leaflet-map-shell">
+                <div id="google-needs-map" class="google-needs-map" aria-label="Interactive Google Map of communities and hubs"></div>
+                <div id="leaflet-needs-map" class="google-needs-map" hidden aria-label="Interactive OpenStreetMap of communities and hubs"></div>
+                <div id="google-map-fallback" class="google-map-fallback" hidden>
+                  <p>Map tiles loading... Click any community card to focus its coordinates.</p>
+                </div>
+              </div>
+              <p class="map-click-tip">Tip: Click anywhere on the map to identify the place &amp; nearest verified relief hub.</p>
+
+              <div id="map-selected-card" class="map-selected-card">
+                <p class="map-empty-hint">Select a community or organisation pin to inspect aggregated needs, distance, and drop-off details.</p>
+              </div>
+
+              <div class="map-legend">
+                <div class="legend-item"><span class="swatch swatch-red"></span>Urgent food</div>
+                <div class="legend-item"><span class="swatch swatch-orange"></span>High clothing</div>
+                <div class="legend-item"><span class="swatch swatch-yellow"></span>Moderate need</div>
+                <div class="legend-item"><span class="swatch swatch-green"></span>Supported</div>
+                <div class="legend-item"><span class="swatch swatch-blue"></span>Verified NGO / Hub</div>
+                <div class="legend-item"><span class="swatch swatch-gold"></span>Drop-off / Depot</div>
+              </div>
+
+              <!-- Community Unity Banner -->
+              <div class="map-unity-frame compact">
+                <img src="/assets/images/community_hands_unity.jpg" alt="Community members holding hands together in unity outdoors" class="map-unity-img" referrerpolicy="no-referrer">
+                <div class="map-unity-scrim">
+                  <span>Together We Build Stronger Communities</span>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Workspace Footer -->
+    <div id="workspace-footer-mount" class="workspace-footer-wrap"></div>
+  </div>
+
+  <!-- Action / Guided Tour Modal -->
+  <div id="action-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 id="modal-title">Action</h2>
+        <button type="button" id="modal-close" class="btn-icon" aria-label="Close">×</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+<dialog id="role-guide" style="max-width:min(420px,90vw);border-radius:12px;padding:20px"><h3>My responsibilities</h3><ul id="role-guide-list"></ul><p>Nothing proceeds until an administrator approves it.</p><form method="dialog"><button>Close</button></form></dialog>
+<script src="/js/roleGuide.js"></script>
+</body>
+</html>
