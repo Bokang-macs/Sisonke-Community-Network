@@ -1,0 +1,45 @@
+# Sisonke Community Network — Apache / XAMPP / Shared Hosting Configuration
+# Safe for both http://localhost/Sisonke-Community-Network/ (XAMPP) and root production hosts.
+# Does NOT force HTTPS redirect so local HTTP XAMPP never triggers self-signed SSL warnings.
+
+Options -Indexes
+
+# Block hidden files, secrets, SQL dumps, logs, backups, and config files
+<FilesMatch "(^env$|^\.env|^\.git|\.(sql|log|bak|sh|sqlite|ini|dist|lock|env|md)$|^composer\.(json|lock)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct HTTP access to internal PHP directories, database dumps, uploads, and logs
+    RewriteRule ^(config|includes|services|database|storage|tests|docs)(/.*)?$ - [F,L,NC]
+    RewriteRule ^(\.env|\.git|.*\.(sql|log|bak|sh|sqlite))$ - [F,L,NC]
+
+    # Route Service Worker & Web App Manifest
+    RewriteRule ^sw\.js$ sw.php [L]
+    RewriteRule ^manifest\.json$ manifest.php [L]
+
+    # Route all /api/* requests to PHP front controller
+    RewriteRule ^api(/.*)?$ api/index.php [QSA,L]
+
+    # Map root-relative frontend asset URLs into /public/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(css|js|assets)/(.*)$ public/$1/$2 [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^(offline\.html|apple-touch-icon\.png|pwa-.*\.png)$ public/$1 [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
