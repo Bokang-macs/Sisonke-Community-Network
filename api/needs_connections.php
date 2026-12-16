@@ -9,12 +9,61 @@ function api_handle_needs_connections(string $method, string $path, array $body)
 {
     if ($method === 'GET' && $path === '/needs/search') {
         sisonke_require_api_user();
-        $out = MatchingService::search(SisonkeStore::read(), (string) ($_GET['q'] ?? ''), [
-            'category' => (string) ($_GET['category'] ?? ''),
-            'province' => (string) ($_GET['province'] ?? ''),
-            'beneficiaryGroup' => (string) ($_GET['group'] ?? ''),
-        ]);
-        json_response(array_merge(['ok' => true], $out));
+        $db = SisonkeStore::read();
+        $query = trim((string) ($_GET['q'] ?? ''));
+        $categoryInput = trim((string) ($_GET['category'] ?? ''));
+        $category = $categoryInput !== '' ? normalize_category_slug($categoryInput) : '';
+        $area = strtolower(trim((string) ($_GET['area'] ?? '')));
+        $urgency = strtolower(trim((string) ($_GET['urgency'] ?? '')));
+        $unhelped = in_array(strtolower((string) ($_GET['not_yet_helped'] ?? '0')), ['1', 'true', 'yes'], true);
+        $needs = [];
+        $addNeed = static function (array $source, string $kind) use (&$needs, $query, $category, $area, $urgency, $unhelped): void {
+            $status = strtolower((string) ($source['admin_status'] ?? $source['status'] ?? ''));
+            $isRequest = $kind === 'request';
+            $isApproved = $isRequest
+                ? in_array(strtoupper((string) ($source['status'] ?? '')), ['APPROVED_OPEN_FOR_SUPPORT', 'APPROVED', 'PARTIALLY_PLEDGED', 'ALLOCATED', 'IN_TRANSIT', 'AWAITING_CONFIRMATION', 'AWAITING_BENEFICIARY_CONFIRMATION'], true)
+                : $status === 'approved';
+            if (!$isApproved) return;
+            $cat = normalize_category_slug((string) ($source['category'] ?? 'other'));
+            if ($category !== '' && $cat !== $category) return;
+            $ward = (string) ($source['ward'] ?? $source['ward_name'] ?? '');
+            $province = (string) ($source['province'] ?? '');
+            $generalArea = trim($ward . ($province !== '' ? ', ' . $province : ''));
+            if ($area !== '' && !sisonke_str_contains_ci($generalArea, $area)) return;
+            $urg = strtolower((string) ($source['urgency'] ?? 'moderate'));
+            if ($urgency !== '' && $urg !== $urgency) return;
+            $needed = max(1, (int) ($source['quantity'] ?? $source['targetQuantity'] ?? 1));
+            $covered = max(0, (int) ($source['quantityCovered'] ?? $source['quantity_covered'] ?? $source['pledgedQuantity'] ?? 0));
+            $remaining = max(0, $needed - $covered);
+            if ($unhelped && $remaining === 0) return;
+            $title = (string) ($source['title'] ?? ($source['details'] ?? sisonke_category_label($cat) . ' assistance'));
+            $haystack = implode(' ', [$title, $cat, $generalArea, (string) ($source['beneficiaryGroup'] ?? '')]);
+            if ($query !== '' && !sisonke_str_contains_ci($haystack, $query)) {
+                $tokens = array_values(array_filter(preg_split('/[^\pL\pN]+/u', mb_strtolower($query)) ?: [], static fn (string $token): bool => mb_strlen($token) >= 2));
+                if ($tokens === [] || count(array_filter($tokens, static fn (string $token): bool => sisonke_str_contains_ci($haystack, $token))) === 0) return;
+            }
+            $id = (int) ($source['id'] ?? 0);
+            $needs[] = [
+                'id' => $id,
+                'reference_number' => (string) ($source['reference'] ?? ($source['reference_number'] ?? ($isRequest ? 'REQ-' . $id : 'NEED-' . $id))),
+                'alias' => 'Verified community household',
+                'general_area' => $generalArea,
+                'category' => $cat,
+                'items_summary' => $title,
+                'quantity_needed' => $needed,
+                'quantity_covered' => min($needed, $covered),
+                'remaining_quantity' => $remaining,
+                'urgency' => $urg,
+                'admin_status' => 'approved',
+                'thank_you_notes' => is_array($source['thankYouNotes'] ?? null) ? array_values(array_filter($source['thankYouNotes'], 'is_array')) : [],
+                'rejection_reason' => '',
+                'kind' => $kind,
+            ];
+        };
+        foreach (($db['needCards'] ?? []) as $card) $addNeed($card, 'need_card');
+        foreach (($db['requests'] ?? []) as $request) $addNeed($request, 'request');
+        usort($needs, static fn (array $a, array $b): int => (['critical' => 4, 'high' => 3, 'moderate' => 2, 'medium' => 2, 'low' => 1][$b['urgency']] ?? 0) <=> (['critical' => 4, 'high' => 3, 'moderate' => 2, 'medium' => 2, 'low' => 1][$a['urgency']] ?? 0));
+        json_response(['ok' => true, 'needs' => $needs, 'total' => count($needs)]);
     }
 
     if ($method === 'GET' && $path === '/needs/cards') {

@@ -27,7 +27,8 @@ final class GeolocationService
 
     public static function search(string $query): array
     {
-        $q = strtolower(trim($query));
+        $rawQuery = trim($query);
+        $q = strtolower($rawQuery);
         $db = SisonkeStore::read();
         $results = [];
 
@@ -72,6 +73,39 @@ final class GeolocationService
             }
         }
 
+        // Use the configured Google Geocoding key server-side for global place results.
+        // The key is never included in the response or browser URL.
+        $googleKey = env_val('GOOGLE_MAPS_API_KEY');
+        if ($rawQuery !== '' && $googleKey !== '' && function_exists('curl_init') && strlen($rawQuery) >= 3) {
+            $url = 'https://maps.googleapis.com/maps/api/geocode/json?address=' . rawurlencode($rawQuery) . '&key=' . rawurlencode($googleKey);
+            if (sisonke_validate_outbound_url($url)) {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 7, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_HTTPHEADER => ['Accept: application/json']]);
+                $body = curl_exec($ch);
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+                $decoded = is_string($body) ? json_decode($body, true) : null;
+                if ($code === 200 && is_array($decoded) && ($decoded['status'] ?? '') === 'OK') {
+                    foreach (array_slice($decoded['results'] ?? [], 0, 8) as $place) {
+                        $loc = $place['geometry']['location'] ?? [];
+                        if (!is_numeric($loc['lat'] ?? null) || !is_numeric($loc['lng'] ?? null)) continue;
+                        $components = [];
+                        foreach (($place['address_components'] ?? []) as $component) {
+                            foreach (($component['types'] ?? []) as $componentType) $components[$componentType] = $component['long_name'] ?? '';
+                        }
+                        $results[] = [
+                            'label' => (string) ($place['formatted_address'] ?? $rawQuery),
+                            'lat' => (float) $loc['lat'], 'lng' => (float) $loc['lng'],
+                            'province' => (string) ($components['administrative_area_level_1'] ?? ''),
+                            'country' => (string) ($components['country'] ?? ''),
+                            'place_id' => (string) ($place['place_id'] ?? ''),
+                            'types' => array_values(array_slice($place['types'] ?? [], 0, 8)),
+                            'source' => 'google_geocoding',
+                        ];
+                    }
+                }
+            }
+        }
         return array_slice($results, 0, 20);
     }
 

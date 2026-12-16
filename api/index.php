@@ -353,7 +353,7 @@ function api_format_request(array $r, int $viewerId = 0, bool $isAdmin = false):
         'quantity_pledged' => $pledged,
         'quantity_fulfilled' => $fulfilled,
         'unit' => (string) ($r['unit'] ?? sisonke_category_unit($cat)),
-        'details' => (string) ($r['details'] ?? ''),
+        'details' => ($isMine || $isAdmin) ? (string) ($r['details'] ?? '') : '',
         'status' => $statusNorm,
         'raw_status' => (string) ($r['status'] ?? ''),
         'verified' => (bool) ($r['verified'] ?? false),

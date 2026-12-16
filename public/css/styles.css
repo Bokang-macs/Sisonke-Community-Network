@@ -1602,6 +1602,41 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   color: var(--ink-muted);
 }
 
+/* Stat cards (admin Distribution Dashboard KPI row) — same look as .kpi-card */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.stat-val {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--teal-deep);
+}
+
+.stat-sub {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
 /* Cards & Tables */
 .card {
   background: var(--surface);

@@ -1295,7 +1295,8 @@
     if (typeof window.MutationObserver === 'undefined') return;
     const targets = ['auth-gate', 'workspace', 'action-modal'];
     const observer = new window.MutationObserver(() => {
-      if (!isApplying) scheduleTranslate();
+      // English is the source language: nothing to retranslate, so skip the full-tree walk.
+      if (!isApplying && getLang() !== 'en') scheduleTranslate();
     });
     for (const id of targets) {
       const el = document.getElementById(id);

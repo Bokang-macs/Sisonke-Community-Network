@@ -174,14 +174,22 @@ function sisonke_build_real_timeline(array $db): array
         }
     }
     foreach (($db['pledges'] ?? []) as $p) {
+        if (!in_array(strtolower((string) ($p['status'] ?? 'pending_admin')), ['pledged', 'confirmed', 'in_transit', 'received', 'distributed', 'approved', 'accepted'], true)) {
+            continue;
+        }
         $ym = $ymOf((string) ($p['createdAt'] ?? ($p['created_at'] ?? '')));
         $touch($ym);
         $buckets[$ym]['pledged'] += max(0, (int) ($p['quantity'] ?? 0));
     }
     foreach (($db['deliveries'] ?? []) as $d) {
-        $ym = $ymOf((string) ($d['deliveredAt'] ?? ($d['createdAt'] ?? '')));
+        $receipt = strtoupper((string) ($d['confirmationStatus'] ?? ''));
+        $verified = in_array($receipt, ['YES', 'PARTIALLY'], true) || ($receipt === '' && !empty($d['memberConfirmed']));
+        if (!$verified) continue;
+        $ym = $ymOf((string) ($d['deliveredAt'] ?? ($d['confirmedAt'] ?? ($d['createdAt'] ?? ''))));
         $touch($ym);
-        $qty = max(0, (int) ($d['delivered'] ?? 0));
+        $qty = $receipt === 'PARTIALLY'
+            ? max(0, (int) ($d['actualQuantityReceived'] ?? 0))
+            : max(0, (int) ($d['actualQuantityReceived'] ?? ($d['delivered'] ?? 0)));
         $buckets[$ym]['distributed'] += $qty;
         $buckets[$ym]['delivered'] += $qty;
     }

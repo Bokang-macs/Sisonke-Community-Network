@@ -32,48 +32,51 @@ final class ThreatIntelligenceService
         $sources = [];
         $externalChecked = false;
         $externalFlagged = false;
-
-        if ($detectedType === 'hash' && preg_match('/^[a-fA-F0-9]{32,64}$/', $value)) {
-            $circl = self::queryCirclIfHash($value);
-            if ($circl !== null) {
-                $sources[] = $circl;
-                $externalChecked = true;
+        if (!function_exists('curl_init')) {
+            $sources[] = ['name' => 'External threat feeds', 'status' => 'unavailable', 'note' => 'PHP cURL is not enabled.'];
+        } else {
+            if ($detectedType === 'hash' && preg_match('/^(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/', $value)) {
+                $circl = self::queryCirclIfHash($value);
+                if ($circl !== null) {
+                    $sources[] = $circl;
+                    $externalChecked = ($circl['status'] ?? '') !== 'unavailable';
+                    // CIRCL confirms a hash is in its known-file catalogue; that alone is not a malicious verdict.
+                }
             }
-        }
-
-        if ($detectedType === 'url') {
-            $vtKey = env_val('VIRUSTOTAL_API_KEY');
-            $otxKey = env_val('OTX_API_KEY');
-            if ($vtKey === '' && $otxKey === '') {
-                $sources[] = [
-                    'name' => 'External URL Threat Feeds',
-                    'status' => 'unavailable',
-                    'note' => 'Configure VIRUSTOTAL_API_KEY or OTX_API_KEY in .env to enable live URL reputation checks.',
-                ];
+            $vt = self::queryVirusTotal($value, $detectedType);
+            if ($vt !== null) {
+                $sources[] = $vt;
+                $externalChecked = $externalChecked || ($vt['status'] ?? '') !== 'unavailable';
+                $externalFlagged = $externalFlagged || ($vt['status'] ?? '') === 'malicious';
             }
-        } elseif ($detectedType === 'ip') {
-            $abuseKey = env_val('ABUSEIPDB_API_KEY');
-            if ($abuseKey === '') {
-                $sources[] = [
-                    'name' => 'AbuseIPDB',
-                    'status' => 'unavailable',
-                    'note' => 'Configure ABUSEIPDB_API_KEY in .env to enable live IP reputation checks.',
-                ];
+            $otx = self::queryOtx($value, $detectedType);
+            if ($otx !== null) {
+                $sources[] = $otx;
+                $externalChecked = $externalChecked || ($otx['status'] ?? '') !== 'unavailable';
+                $externalFlagged = $externalFlagged || ($otx['status'] ?? '') === 'suspicious';
+            }
+            if ($detectedType === 'ip') {
+                $abuse = self::queryAbuseIpDb($value);
+                if ($abuse !== null) {
+                    $sources[] = $abuse;
+                    $externalChecked = $externalChecked || ($abuse['status'] ?? '') !== 'unavailable';
+                    $externalFlagged = $externalFlagged || ($abuse['status'] ?? '') === 'suspicious';
+                }
             }
         }
 
         if ($localRisk['riskScore'] >= 30 || $externalFlagged) {
             $status = 'suspicious';
             $verdict = 'suspicious';
-            $summary = 'Indicator matched local fraud/safeguarding heuristics. Verify before interacting.';
+            $summary = 'Indicator matched external threat intelligence or local fraud/safeguarding heuristics. Verify before interacting.';
         } elseif (!$externalChecked) {
             $status = 'unavailable';
             $verdict = 'unavailable';
             $summary = 'No external threat feed is configured for this indicator type. Local heuristics found no risk keywords, but live reputation could not be verified.';
         } else {
-            $status = 'known_safe';
-            $verdict = 'known_safe';
-            $summary = 'External hash lookup completed with no malicious match.';
+            $status = 'no_match';
+            $verdict = 'no_match';
+            $summary = 'Configured external checks returned no threat match. This does not guarantee the indicator is safe.';
         }
 
         return [
@@ -88,6 +91,56 @@ final class ThreatIntelligenceService
             'sources' => $sources,
             'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'),
         ];
+    }
+
+    private static function requestJson(string $url, array $headers = []): array
+    {
+        if (!sisonke_validate_outbound_url($url) || !function_exists('curl_init')) return ['code' => 0, 'data' => null];
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 7, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $headers)]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ['code' => $code, 'data' => is_string($body) ? json_decode($body, true) : null];
+    }
+
+    private static function queryVirusTotal(string $value, string $type): ?array
+    {
+        $key = env_val('VIRUSTOTAL_API_KEY');
+        if ($key === '' || !in_array($type, ['url', 'ip', 'hash'], true)) return null;
+        if ($type === 'url' && !filter_var($value, FILTER_VALIDATE_URL)) return ['name' => 'VirusTotal', 'status' => 'invalid', 'note' => 'Enter a complete HTTP or HTTPS URL.'];
+        $id = $type === 'url' ? rtrim(strtr(base64_encode($value), '+/', '-_'), '=') : rawurlencode($value);
+        $path = $type === 'ip' ? 'ip_addresses/' : ($type === 'hash' ? 'files/' : 'urls/');
+        $r = self::requestJson('https://www.virustotal.com/api/v3/' . $path . $id, ['x-apikey: ' . $key]);
+        if ($r['code'] !== 200 || !is_array($r['data'])) return ['name' => 'VirusTotal', 'status' => 'unavailable', 'note' => 'Live lookup unavailable (HTTP ' . $r['code'] . ').'];
+        $stats = $r['data']['data']['attributes']['last_analysis_stats'] ?? [];
+        $mal = (int) ($stats['malicious'] ?? 0); $susp = (int) ($stats['suspicious'] ?? 0);
+        return ['name' => 'VirusTotal', 'status' => $mal > 0 ? 'malicious' : ($susp > 0 ? 'suspicious' : 'no_detections'), 'malicious' => $mal, 'suspicious' => $susp, 'note' => "Last analysis: {$mal} malicious, {$susp} suspicious detections."];
+    }
+
+    private static function queryAbuseIpDb(string $ip): ?array
+    {
+        $key = env_val('ABUSEIPDB_API_KEY');
+        if ($key === '') return null;
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return ['name' => 'AbuseIPDB', 'status' => 'not_applicable', 'note' => 'AbuseIPDB checks public IP addresses only.'];
+        $url = 'https://api.abuseipdb.com/api/v2/check?ipAddress=' . rawurlencode($ip) . '&maxAgeInDays=90';
+        $r = self::requestJson($url, ['Key: ' . $key]);
+        if ($r['code'] !== 200 || !is_array($r['data'])) return ['name' => 'AbuseIPDB', 'status' => 'unavailable', 'note' => 'Live lookup unavailable (HTTP ' . $r['code'] . ').'];
+        $score = (int) ($r['data']['data']['abuseConfidenceScore'] ?? 0);
+        return ['name' => 'AbuseIPDB', 'status' => $score >= 25 ? 'suspicious' : 'no_detections', 'abuse_score' => $score, 'note' => "Abuse confidence score: {$score}/100."];
+    }
+
+    private static function queryOtx(string $value, string $type): ?array
+    {
+        $key = env_val('OTX_API_KEY');
+        $map = ['url' => 'url', 'ip' => filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 'IPv6' : 'IPv4', 'hash' => 'file'];
+        if ($key === '' || !isset($map[$type])) return null;
+        if ($type === 'url' && !filter_var($value, FILTER_VALIDATE_URL)) return ['name' => 'AlienVault OTX', 'status' => 'invalid', 'note' => 'Enter a complete HTTP or HTTPS URL.'];
+        $endpoint = 'https://otx.alienvault.com/api/v1/indicators/' . $map[$type] . '/' . rawurlencode($value) . '/general';
+        $r = self::requestJson($endpoint, ['X-OTX-API-KEY: ' . $key]);
+        if ($r['code'] !== 200 || !is_array($r['data'])) return ['name' => 'AlienVault OTX', 'status' => 'unavailable', 'note' => 'Live lookup unavailable (HTTP ' . $r['code'] . ').'];
+        $count = (int) ($r['data']['pulse_info']['count'] ?? 0);
+        return ['name' => 'AlienVault OTX', 'status' => $count > 0 ? 'suspicious' : 'no_detections', 'pulse_count' => $count, 'note' => "Related threat pulses: {$count}."];
     }
 
     public static function queryCirclIfHash(string $hash): ?array

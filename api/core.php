@@ -57,43 +57,13 @@ function api_handle_core(string $method, string $path, array $body): bool
         }
         usort($struggling, static fn (array $a, array $b): int => $b['urgency_score'] <=> $a['urgency_score']);
 
-        $recs = [];
-        foreach ($reqs as $r) {
-            if (in_array($r['status'], ['completed', 'rejected', 'withdrawn'], true)) {
-                continue;
-            }
-            $matchedDon = null;
-            foreach ($dons as $d) {
-                if ($d['quantity_available'] > 0 && $d['category'] === $r['category']) {
-                    $matchedDon = $d;
-                    break;
-                }
-            }
-            if ($matchedDon === null && count($dons) > 0) {
-                $matchedDon = $dons[0];
-            }
-            if ($matchedDon !== null) {
-                $needing = max(1, $r['quantity_requested'] - $r['quantity_fulfilled']);
-                $availQty = max(0, $matchedDon['quantity_available']);
-                $recs[] = [
-                    'donation_id' => $matchedDon['id'],
-                    'donation_reference' => $matchedDon['reference_number'],
-                    'community_id' => $r['community_id'],
-                    'community_name' => $r['community_name'],
-                    'assistance_request_id' => $r['id'],
-                    'item_name' => $matchedDon['item_name'],
-                    'category' => $r['category'],
-                    'province' => $r['province'],
-                    'country' => $r['country'],
-                    'households_needing' => $needing,
-                    'available_qty' => $availQty,
-                    'recommended_qty' => min($needing, $availQty),
-                    'projected_shortage' => max(0, $needing - $availQty),
-                    'match_score' => $matchedDon['category'] === $r['category'] ? 92 : 74,
-                    'rationale' => "Matches {$r['category_label']} demand in {$r['ward_name']} ({$r['urgency']} urgency).",
-                ];
-            }
-        }
+        // Recommendations come from the allocation plan (like-for-like categories, priority order,
+        // and no double-allocation of the same stock across several requests).
+        $plan = MatchingService::buildAllocationPlan($db);
+        $recs = array_map(static function (array $m): array {
+            unset($m['request_reference'], $m['urgency'], $m['unit']);
+            return $m;
+        }, $plan['matches']);
 
         $allocations = array_map(static function (array $p): array {
             $pSt = strtolower((string) ($p['status'] ?? 'pending_admin'));
@@ -198,7 +168,7 @@ function api_handle_core(string $method, string $path, array $body): bool
             'help_offers' => sisonke_cs_dashboard_offers($db, $user),
             'allocations' => $allocations,
             'distributions' => $distributions,
-            'recommendations' => array_slice($recs, 0, 8),
+            'recommendations' => $recs,
             'struggling_communities' => $struggling,
             'opportunities' => $db['opportunities'] ?? [],
             'volunteers' => $volunteers,
@@ -259,11 +229,21 @@ function api_handle_core(string $method, string $path, array $body): bool
         $user = sisonke_require_api_user();
         $uid = (int) $user['id'];
         $isAdmin = sisonke_is_admin($user);
-        json_response(['ok' => true, 'requests' => array_map(static fn (array $r): array => api_format_request($r, $uid, $isAdmin), SisonkeStore::read()['requests'] ?? [])]);
+        $role = normalize_role_slug((string) ($user['role'] ?? 'community_member'));
+        $rows = array_values(array_filter(SisonkeStore::read()['requests'] ?? [], static function (array $r) use ($uid, $isAdmin, $role): bool {
+            if ($isAdmin) return true;
+            if ((int) ($r['userId'] ?? 0) === $uid) return true;
+            if (!in_array($role, ['donor', 'volunteer'], true)) return false;
+            return !empty($r['verified']) && in_array(strtoupper((string) ($r['status'] ?? '')), ['APPROVED_OPEN_FOR_SUPPORT', 'APPROVED', 'PARTIALLY_PLEDGED', 'ALLOCATED', 'IN_TRANSIT', 'AWAITING_CONFIRMATION'], true);
+        }));
+        json_response(['ok' => true, 'requests' => array_map(static fn (array $r): array => api_format_request($r, $uid, $isAdmin), $rows)]);
     }
 
     if ($method === 'POST' && $path === '/requests') {
         $user = sisonke_require_api_user();
+        if (sisonke_is_admin($user)) {
+            json_response(['ok' => false, 'error' => 'Administrators review and approve assistance requests; they cannot submit them.'], 403);
+        }
         $title = sisonke_clean_text($body['title'] ?? '', 180);
         $details = sisonke_clean_text($body['details'] ?? ($body['description'] ?? ''), 2000);
         $cat = normalize_category_slug((string) ($body['category'] ?? 'food'));
@@ -380,7 +360,7 @@ function api_handle_core(string $method, string $path, array $body): bool
                     continue;
                 }
                 if ($action === 'withdraw') {
-                    if ((int) ($r['userId'] ?? 0) !== (int) $user['id'] && !$isAdmin) {
+                    if ((int) ($r['userId'] ?? 0) !== (int) $user['id']) {
                         return ['error' => 'Not found.', 'code' => 404];
                     }
                     $r['status'] = 'WITHDRAWN';
@@ -411,20 +391,42 @@ function api_handle_core(string $method, string $path, array $body): bool
                         return ['error' => 'Not found.', 'code' => 404];
                     }
                     $outcome = strtolower((string) ($body['outcome'] ?? 'all'));
+                    $deliveryIndex = null;
+                    foreach (($db['deliveries'] ?? []) as $deliveryIdx => $delivery) {
+                        if ((int) ($delivery['requestId'] ?? 0) === $reqId && ($delivery['confirmationStatus'] ?? '') === 'PENDING') {
+                            $deliveryIndex = $deliveryIdx;
+                            break;
+                        }
+                    }
+                    if ($deliveryIndex === null) return ['error' => 'There is no unconfirmed delivery for this request.', 'code' => 409];
                     $r['receiptConfirmedAt'] = now_iso();
+                    if (!in_array($outcome, ['all', 'some', 'nothing'], true)) return ['error' => 'Invalid receipt response.', 'code' => 400];
+                    $expectedDelivery = max(1, (int) ($db['deliveries'][$deliveryIndex]['expectedQuantity'] ?? $db['deliveries'][$deliveryIndex]['dispatched'] ?? 1));
+                    $receivedDelivery = max(0, (int) ($body['quantity_received'] ?? 0));
+                    if ($outcome === 'some' && ($receivedDelivery < 1 || $receivedDelivery >= $expectedDelivery)) return ['error' => 'Enter a partial quantity below the expected quantity.', 'code' => 400];
                     if ($outcome === 'nothing') {
-                        $r['status'] = 'APPROVED_OPEN_FOR_SUPPORT';
+                        $r['status'] = 'DISPUTED';
                         $r['receiptNote'] = sisonke_clean_text($body['note'] ?? 'Nothing arrived yet — escalated to Admin.', 500);
                         NotificationService::notifyAdmins($db, 'Receipt Discrepancy (' . $r['reference'] . ')', $r['receiptNote'], 'warning');
                     } elseif ($outcome === 'some') {
-                        $r['fulfilledQuantity'] = max(1, (int) ($body['quantity_received'] ?? 1));
-                        $r['status'] = 'PARTIALLY_PLEDGED';
+                        $r['fulfilledQuantity'] = $receivedDelivery;
+                        $r['status'] = 'PARTIALLY_RECEIVED';
                         $r['receiptNote'] = sisonke_clean_text($body['note'] ?? 'Partial receipt confirmed.', 500);
                     } else {
-                        $r['status'] = 'FULFILLED';
+                        $r['status'] = 'CONFIRMED';
                         $r['fulfilledQuantity'] = (int) ($body['quantity_received'] ?? $r['targetQuantity']);
                         $r['receiptNote'] = sisonke_clean_text($body['note'] ?? 'Confirmed all items received.', 500);
                     }
+                    $delivery = &$db['deliveries'][$deliveryIndex];
+                    $expected = max(0, (int) ($delivery['expectedQuantity'] ?? $delivery['dispatched'] ?? 0));
+                    $actual = $outcome === 'all' ? $expected : ($outcome === 'nothing' ? 0 : max(0, (int) ($body['quantity_received'] ?? 0)));
+                    $delivery['confirmationStatus'] = $outcome === 'all' ? 'YES' : ($outcome === 'some' ? 'PARTIALLY' : 'NO');
+                    $delivery['confirmedBy'] = (int) $user['id'];
+                    $delivery['confirmedAt'] = $r['receiptConfirmedAt'];
+                    $delivery['actualQuantityReceived'] = $actual;
+                    $delivery['feedback'] = $r['receiptNote'];
+                    $delivery['memberConfirmed'] = $outcome === 'all';
+                    $delivery['status'] = $outcome === 'all' ? 'CONFIRMED' : ($outcome === 'some' ? 'PARTIALLY_RECEIVED' : 'DISPUTED');
                     return ['request' => $r];
                 }
                 return ['error' => 'Unsupported action.', 'code' => 400];
@@ -579,13 +581,17 @@ function api_handle_core(string $method, string $path, array $body): bool
     if ($method === 'POST' && $path === '/matching/decide') {
         $user = sisonke_require_admin();
         $decision = strtolower(trim((string) ($body['decision'] ?? 'approve')));
+        $decision = ['approved' => 'approve', 'rejected' => 'reject'][$decision] ?? $decision; // the form sends past tense
         if (!in_array($decision, ['approve', 'reject'], true)) {
             json_response(['ok' => false, 'error' => 'Decision must be approve or reject.'], 400);
         }
         $donId = (int) ($body['donation_id'] ?? 0);
         $reqId = (int) ($body['assistance_request_id'] ?? 0);
         $commId = (int) ($body['community_id'] ?? 0);
-        $qty = (int) ($body['quantity_allocated'] ?? 0);
+        $qty = (int) ($body['quantity_allocated'] ?? ($body['quantity'] ?? 0)); // the form sends "quantity"
+        if ($decision === 'reject') {
+            $qty = max(1, $qty);
+        }
         if ($donId <= 0) {
             json_response(['ok' => false, 'error' => 'A valid donation_id is required.'], 400);
         }
@@ -707,13 +713,25 @@ function api_handle_core(string $method, string $path, array $body): bool
                         'delivered' => (int) ($body['delivered_quantity'] ?? ($p['quantity'] ?? 20)),
                         'householdsReached' => max(1, (int) ($body['households_reached'] ?? 15)),
                         'turnaroundHours' => 11.5,
-                        'status' => 'COMPLETED',
-                        'memberConfirmed' => true,
+                        // A delivery declaration is not beneficiary verification.
+                        'status' => 'AWAITING_BENEFICIARY_CONFIRMATION',
+                        'memberConfirmed' => false,
+                        'confirmationStatus' => 'PENDING',
+                        'expectedQuantity' => (int) ($p['quantity'] ?? 20),
+                        'actualQuantityReceived' => null,
                         'notes' => sisonke_clean_text($body['notes'] ?? 'Delivery verified by field team.', 500),
                         'thankYouMessage' => 'Verified community ward drop completed safely.',
                         'deliveredAt' => now_iso(),
                     ];
                     array_unshift($db['deliveries'], $entry);
+                    foreach ($db['requests'] as &$request) {
+                        if ((int) ($request['id'] ?? 0) === (int) ($p['requestId'] ?? 0)) {
+                            $request['status'] = 'AWAITING_CONFIRMATION';
+                            NotificationService::notifyUser($db, (int) ($request['userId'] ?? 0), 'Please confirm your assistance delivery', 'A delivery for ' . ($request['reference'] ?? 'your request') . ' was recorded. Please confirm what you received.', 'info');
+                            break;
+                        }
+                    }
+                    unset($request);
                     return $entry;
                 }
             }
@@ -723,6 +741,49 @@ function api_handle_core(string $method, string $path, array $body): bool
             json_response(['ok' => false, 'error' => 'Not found.'], 404);
         }
         json_response(['ok' => true, 'delivery' => $deliv]);
+    }
+
+    if ($method === 'POST' && preg_match('#^/deliveries/(\d+)/confirm$#', $path, $m)) {
+        $user = sisonke_require_api_user();
+        $deliveryId = (int) $m[1];
+        $answer = strtoupper(trim((string) ($body['response'] ?? '')));
+        if (!in_array($answer, ['YES', 'PARTIALLY', 'NO'], true)) {
+            json_response(['ok' => false, 'error' => 'Choose YES, PARTIALLY, or NO.'], 400);
+        }
+        $result = SisonkeStore::update(static function (array &$db) use ($user, $deliveryId, $answer, $body): array {
+            foreach ($db['deliveries'] as &$delivery) {
+                if ((int) ($delivery['id'] ?? 0) !== $deliveryId) continue;
+                $requestId = (int) ($delivery['requestId'] ?? 0);
+                $requestIndex = null;
+                foreach (($db['requests'] ?? []) as $idx => $request) {
+                    if ((int) ($request['id'] ?? 0) === $requestId) { $requestIndex = $idx; break; }
+                }
+                if ($requestIndex === null || (int) ($db['requests'][$requestIndex]['userId'] ?? 0) !== (int) $user['id']) {
+                    return ['error' => 'Not found.', 'code' => 404];
+                }
+                if (!empty($delivery['memberConfirmed']) || ($delivery['confirmationStatus'] ?? '') !== 'PENDING') {
+                    return ['error' => 'This delivery has already been confirmed.', 'code' => 409];
+                }
+                $expected = max(0, (int) ($delivery['expectedQuantity'] ?? $delivery['dispatched'] ?? 0));
+                $received = $answer === 'YES' ? $expected : ($answer === 'NO' ? 0 : max(0, min($expected, (int) ($body['actual_quantity_received'] ?? 0))));
+                if ($answer === 'PARTIALLY' && $received >= $expected) return ['error' => 'Enter a received quantity below the expected quantity.', 'code' => 400];
+                $delivery['confirmationStatus'] = $answer;
+                $delivery['confirmedBy'] = (int) $user['id'];
+                $delivery['confirmedAt'] = now_iso();
+                $delivery['actualQuantityReceived'] = $received;
+                $delivery['feedback'] = sisonke_clean_text($body['feedback'] ?? '', 1000);
+                $delivery['status'] = $answer === 'YES' ? 'CONFIRMED' : ($answer === 'PARTIALLY' ? 'PARTIALLY_RECEIVED' : 'DISPUTED');
+                $db['requests'][$requestIndex]['status'] = $delivery['status'];
+                if ($answer !== 'YES') {
+                    NotificationService::notifyAdmins($db, 'Delivery follow-up ' . ($delivery['reference'] ?? $deliveryId), $answer === 'NO' ? 'Beneficiary reports non-receipt; investigate delivery.' : 'Beneficiary reports partial receipt; follow up.', 'warning');
+                }
+                sisonke_append_audit($db, $user, 'BENEFICIARY_DELIVERY_CONFIRMATION', 'delivery', $deliveryId, $answer . ' response recorded');
+                return ['delivery' => $delivery];
+            }
+            return ['error' => 'Not found.', 'code' => 404];
+        });
+        if (isset($result['error'])) json_response(['ok' => false, 'error' => $result['error']], $result['code']);
+        json_response(['ok' => true, 'delivery' => $result['delivery']]);
     }
 
     if ($method === 'GET' && $path === '/donor/dashboard-stats') {

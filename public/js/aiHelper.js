@@ -19,13 +19,16 @@
     try {
       const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json();
       if (!me.user) return local;
+      const pageTitle = document.getElementById('top-view-title')?.textContent?.trim() || document.title;
+      const pageText = (document.getElementById('view-container')?.innerText || '').replace(/\s+/g, ' ').slice(0, 5000);
       const res = await fetch('/api/ai/assistant', {
         method: 'POST', credentials: 'same-origin',
+        signal: AbortSignal.timeout(55000),
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken || '' },
-        body: JSON.stringify({ mode: 'qa', question: q })
+        body: JSON.stringify({ mode: 'qa', question: q, page_context: { title: pageTitle, visible_text: pageText } })
       });
       const data = await res.json();
-      if (data.ok && data.answer) return data.answer;
+      if (data.ok && data.answer) return data.answer + (data.ai_message ? '\n\n' + data.ai_message : '');
       return local + (data.error ? '\n\n(AI unavailable: ' + data.error + ')' : '');
     } catch (e) {
       return local;

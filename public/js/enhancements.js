@@ -116,9 +116,9 @@
     box.open = true;
     const note = customPassword
       ? 'Click a role to autofill its email, then enter the <code>DEMO_PASSWORD</code> from your <code>.env</code> file:'
-      : 'Click a role to autofill Judge Demo credentials (password: <code>Machete@15</code>):';
+      : 'Choose a role to fill its demo email and password (<code>Machete@15</code>):';
     box.innerHTML = `
-      <summary>Quick Demo Access (4 Judge Demo Roles)</summary>
+      <summary>Quick Demo Access · 4 Accounts</summary>
       <p style="margin:6px 0 4px;opacity:0.85">${note}</p>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         <button type="button" class="demo-fill-btn" data-demo-email="thandi.member@sisonke.test">01 Member (Thandi)</button>
@@ -219,7 +219,7 @@
       bullets: [
         'Public & government oversight reporting is unified inside the Platform Administrator role.',
         'Interactive D3.js ward distribution, province, category, and monthly trend charts adapt to Dark & Light mode.',
-        'Admins export CSV, Excel (.xlsx), and watermarked PDF reports with the official Sisonke logo.',
+        'Admins export CSV, Excel-readable .xls, and branded PDF reports with the official Sisonke logo and watermark.',
       ],
       jumpView: 'analytics',
     },
@@ -228,7 +228,7 @@
       title: 'Built-In Fraud Monitoring & Live Reputation Scans',
       desc: 'Administrators inspect security alerts, repeated login failures, and scan suspicious URLs, IPs, and file hashes directly from the server.',
       bullets: [
-        'Live OpenPhish phishing feed & CIRCL Hashlookup known-file database work out-of-the-box.',
+        'CIRCL Hashlookup runs for file hashes; public URL and IP reputation checks use configured providers.',
         'Server-side VirusTotal v3, AbuseIPDB v2, and AlienVault OTX ready via environment secrets.',
         'Private files are hashed locally on the server (MD5/SHA-1/SHA-256) — never leaked externally.',
       ],
@@ -642,16 +642,27 @@
     const layerSel = document.getElementById('map-layer-filter');
 
     let timer = null;
+    let searchSequence = 0;
+    const searchCache = new Map();
     searchInput?.addEventListener('input', () => {
       clearTimeout(timer);
+      searchSequence++;
       const q = searchInput.value.trim();
-      if (q.length < 2) {
+      if (q.length < 3) {
         if (resultsBox) resultsBox.hidden = true;
         return;
       }
+      const normalizedQuery = q.toLocaleLowerCase();
       timer = setTimeout(async () => {
+        const requestSequence = searchSequence;
         try {
-          const data = await core().api(`/api/geo/search?q=${encodeURIComponent(q)}`);
+          let data = searchCache.get(normalizedQuery);
+          if (!data) {
+            data = await core().api(`/api/geo/search?q=${encodeURIComponent(q)}`);
+            if (searchCache.size >= 50) searchCache.delete(searchCache.keys().next().value);
+            searchCache.set(normalizedQuery, data);
+          }
+          if (requestSequence !== searchSequence) return;
           const places = data.places || [];
           if (!places.length) {
             resultsBox.innerHTML = `<div class="map-place-item" style="opacity:0.7">No matching places found.</div>`;
@@ -673,14 +684,16 @@
               focusMapPoint(p.lat, p.lng, p.display_name);
               const card = document.getElementById('map-selected-card');
               if (card) {
-                card.innerHTML = `<div style="font-size:0.82rem"><strong>${esc(p.display_name)}</strong><div class="tabular" style="font-size:0.74rem;opacity:0.8">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</div></div>`;
+                card.innerHTML = `<div style="font-size:0.86rem"><strong>${esc(p.display_name)}</strong><div class="meta-line">${[p.name, p.province, p.country].filter(Boolean).map(esc).join(' · ')}</div><div class="tabular" style="font-size:0.76rem;opacity:0.8">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} · ${p.source === 'google_geocoding' ? 'Google Maps live result' : 'Sisonke directory'}</div>${p.types?.length ? `<div class="meta-line">Place type: ${p.types.map(esc).join(', ')}</div>` : ''}</div>`;
               }
             });
           });
         } catch {
-          resultsBox.hidden = true;
+          if (requestSequence !== searchSequence) return;
+          resultsBox.innerHTML = `<div class="map-place-item" role="status">Place search is unavailable. Please try again.</div>`;
+          resultsBox.hidden = false;
         }
-      }, 280);
+      }, 700);
     });
 
     document.addEventListener('click', (e) => {
@@ -936,7 +949,6 @@
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn-teal" id="disc-open-needs-search" style="font-size:0.8rem">Needs &amp; Safe Contact</button>
             <button type="button" id="disc-save-search-btn" class="btn-secondary" style="font-size:0.8rem">★ Save Current Search</button>
           </div>
         </div>
@@ -1098,7 +1110,6 @@
       }
     });
 
-    document.getElementById('disc-open-needs-search')?.addEventListener('click', () => core()?.switchView?.('needs_search'));
 
     runDiscoverSearch();
     loadSavedSearches();
@@ -1776,7 +1787,7 @@
             ${canExport ? `
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="btn-secondary" data-analytics-export="csv">Export CSV</button>
-                <button type="button" class="btn-secondary" data-analytics-export="excel">Export Excel (.xlsx)</button>
+                <button type="button" class="btn-secondary" data-analytics-export="excel">Export Excel (.xls)</button>
                 <button type="button" class="btn-gold" data-analytics-export="pdf">Export PDF (Watermarked)</button>
               </div>
             ` : `<span class="mini-tag">Read-only summary (Exports managed by Admin)</span>`}
@@ -1823,6 +1834,19 @@
                 <div class="bar-track"><div class="bar-fill-gold" style="width:${Math.round((row.requested / maxCat) * 100)}%"></div></div>
               </div>
             `).join('') : '<p class="meta-line" style="margin:0">No data yet.</p>'}
+          </div>
+
+          <div class="analytics-chart-card" style="grid-column:1/-1">
+            <div class="d3-chart-head">
+              <div>
+                <h3 style="margin:0 0 2px;font-size:0.98rem">Monthly Food Parcel Distribution by District</h3>
+                <p style="margin:0;font-size:0.78rem">Beneficiary-confirmed receipts over the latest 12 months. Pending deliveries and disputes are excluded.</p>
+              </div>
+              <label class="d3-district-filter">District
+                <select id="analytics-food-district" class="input" aria-label="Filter food parcel trend by district"><option value="">Top districts</option></select>
+              </label>
+            </div>
+            <div id="analytics-food-district-chart" class="d3-chart-wrap" style="min-height:260px"></div>
           </div>
 
           <div class="analytics-chart-card">
@@ -1876,7 +1900,21 @@
         categoryTrends: summary.category_trends || [],
         scopeLabel: 'Platform-Wide Urgency & Community Distress Trends',
       });
+      const foodDistrictData = summary.monthly_food_by_district || { months: [], districts: {} };
+      const districtSelect = container.querySelector('#analytics-food-district');
+      Object.keys(foodDistrictData.districts || {}).forEach((district) => {
+        const option = document.createElement('option');
+        option.value = district;
+        option.textContent = district;
+        districtSelect?.appendChild(option);
+      });
+      const paintFoodDistrictChart = () => drawD3MonthlyFoodDistrictChart(
+        container.querySelector('#analytics-food-district-chart'), foodDistrictData, districtSelect?.value || ''
+      );
+      districtSelect?.addEventListener('change', paintFoodDistrictChart);
+      paintFoodDistrictChart();
       drawD3MonthlyTrendLineChart(document.getElementById('analytics-monthly-line-chart'), summary.monthly_trend || []);
+      window.SisonkeAnimations?.countUp?.(container);
     } catch (err) {
       container.innerHTML = `<div class="card"><p style="color:var(--red)">${esc(err.message)}</p></div>`;
     }
@@ -1917,7 +1955,7 @@
             <form id="ti-scan-form" class="stack-sm">
               <label>Indicator Type
                 <select name="type" id="ti-type">
-                  <option value="url">URL (OpenPhish + VirusTotal + OTX)</option>
+                  <option value="url">URL (VirusTotal + OTX)</option>
                   <option value="ip">Public IP (AbuseIPDB + VirusTotal + OTX)</option>
                   <option value="hash">File Hash MD5/SHA-1/SHA-256 (CIRCL + VT + OTX)</option>
                 </select>
@@ -2031,6 +2069,7 @@
           out.innerHTML = `
             <div style="border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.81rem">
               <div style="margin-bottom:6px">Overall Verdict: <span class="verdict-pill verdict-${esc(sc.overall)}">${esc(sc.overall)}</span> (Risk: <strong>${esc(sc.risk_level)}</strong>)</div>
+              ${sc.summary ? `<p class="meta-line">${esc(sc.summary)}</p>` : ''}
               ${sc.results.map((r) => `<div style="margin:4px 0"><strong>${esc(r.source)}</strong>: <span class="verdict-pill verdict-${esc(r.status)}">${esc(r.status)}</span> — ${esc(r.detail)}</div>`).join('')}
             </div>
           `;
@@ -2614,6 +2653,9 @@
         .attr('fill', s.color)
         .attr('stroke', '#ffffff')
         .attr('stroke-width', 1.4)
+        .attr('data-series', s.label)
+        .attr('data-val', (d) => Number(d[s.key] || 0))
+        .attr('data-x', (d) => d.label)
         .on('mousemove', (evt, d) => {
           showD3Tooltip(
             tip,
@@ -2720,6 +2762,10 @@
       .attr('fill', '#dc3e42')
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 1.4)
+      .attr('data-series', 'Shortfall (units)')
+      .attr('data-val', (d) => d.shortfall_units)
+      .attr('data-x', (d) => `${d.full_name} (${d.province || ''})`)
+      .attr('data-note', (d) => `${d.days_since_support} days since support · Top need: ${d.primary_need_category || 'Food & Basics'}`)
       .on('mousemove', (evt, d) => showD3Tooltip(tip, evt, tooltipText(d)))
       .on('mouseleave', () => hideD3Tooltip(tip));
 
@@ -2733,6 +2779,11 @@
       .attr('fill', '#14968c')
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 1.4)
+      .attr('data-series', 'Coverage')
+      .attr('data-val', (d) => d.coverage_pct)
+      .attr('data-unit', '%')
+      .attr('data-x', (d) => `${d.full_name} (${d.province || ''})`)
+      .attr('data-note', (d) => `${d.days_since_support} days since support · Top need: ${d.primary_need_category || 'Food & Basics'}`)
       .on('mousemove', (evt, d) => showD3Tooltip(tip, evt, tooltipText(d)))
       .on('mouseleave', () => hideD3Tooltip(tip));
   }
@@ -2782,12 +2833,15 @@
       .attr('width', x.bandwidth())
       .attr('rx', 5)
       .attr('fill', (d) => d.color || '#14968c')
+      .attr('data-series', 'Total')
+      .attr('data-val', (d) => Number(d.value || 0))
+      .attr('data-x', (d) => d.label)
       .attr('y', innerH)
       .attr('height', 0)
       .on('mousemove', (evt, d) => showD3Tooltip(tip, evt, `${d.label}: ${d.value}`))
       .on('mouseleave', () => hideD3Tooltip(tip))
       .transition()
-      .duration(420)
+      .duration(800)
       .attr('y', (d) => y(Number(d.value || 0)))
       .attr('height', (d) => Math.max(0, innerH - y(Number(d.value || 0))));
 
@@ -2858,6 +2912,9 @@
         .attr('fill', s.color)
         .attr('stroke', '#ffffff')
         .attr('stroke-width', 1.4)
+        .attr('data-series', s.label)
+        .attr('data-val', (d) => Number(d[s.key] || 0))
+        .attr('data-x', (d) => String(d[xKey] || d.month || d.period || ''))
         .on('mousemove', (evt, d) => {
           const summary = seriesDefs.map((sd) => `${sd.label}: ${Number(d[sd.key] || 0)}`).join(' · ');
           showD3Tooltip(tip, evt, `${d[xKey] || d.month || d.period}\n${summary}`);
@@ -3025,9 +3082,72 @@
         .attr('fill', s.color)
         .attr('stroke', '#ffffff')
         .attr('stroke-width', 1.3)
+        .attr('data-series', s.label)
+        .attr('data-val', (d) => Number(d[s.key] || 0))
+        .attr('data-x', (d) => d.month)
         .on('mousemove', (evt, d) => showD3Tooltip(tip, evt, `${d.month}: Pledged ${d.pledged} · Distributed ${d.distributed}`))
         .on('mouseleave', () => hideD3Tooltip(tip));
     });
+  }
+
+  function drawD3MonthlyFoodDistrictChart(targetEl, dataset, selectedDistrict = '') {
+    if (!targetEl) return;
+    targetEl.textContent = '';
+    if (!window.d3) { targetEl.textContent = 'D3.js chart library is unavailable.'; return; }
+    const d3 = window.d3;
+    const months = Array.isArray(dataset?.months) ? dataset.months : [];
+    const districts = dataset?.districts || {};
+    const names = Object.keys(districts);
+    if (!months.length || !names.length) {
+      targetEl.textContent = 'No beneficiary-confirmed food parcel distributions are recorded for the latest 12 months.';
+      return;
+    }
+    const palette = ['#14968c', '#d8a22a', '#dc3e42', '#2563eb', '#269049', '#e76f1f'];
+    const shownNames = selectedDistrict ? [selectedDistrict] : names.slice(0, 5);
+    const rows = shownNames.map((name) => ({
+      name,
+      values: months.map((month, i) => ({ month, value: Number((districts[name] || [])[i] || 0) })),
+    }));
+    const width = 760;
+    const height = 290;
+    const margin = { top: 18, right: 22, bottom: 46, left: 56 };
+    const innerW = width - margin.left - margin.right;
+    const innerH = height - margin.top - margin.bottom;
+    const x = d3.scalePoint().domain(months).range([0, innerW]).padding(0.18);
+    const maxValue = d3.max(rows, (series) => d3.max(series.values, (d) => d.value)) || 1;
+    const y = d3.scaleLinear().domain([0, maxValue * 1.18]).nice().range([innerH, 0]);
+    const svg = d3.select(targetEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'img')
+      .attr('aria-label', 'Monthly beneficiary-confirmed food parcel distributions by district');
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+    g.append('g').attr('class', 'd3-grid').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''));
+    g.append('g').attr('class', 'd3-axis').call(d3.axisLeft(y).ticks(5));
+    const visibleTicks = months.filter((_, i) => i === 0 || i === months.length - 1 || i % 2 === 0);
+    g.append('g').attr('class', 'd3-axis').attr('transform', `translate(0,${innerH})`)
+      .call(d3.axisBottom(x).tickValues(visibleTicks).tickFormat((value) => {
+        const date = new Date(`${value}-01T00:00:00Z`);
+        return date.toLocaleDateString('en', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+      }));
+    const line = d3.line().x((d) => x(d.month)).y((d) => y(d.value)).curve(d3.curveMonotoneX);
+    const tip = getOrCreateD3Tooltip();
+    rows.forEach((series, i) => {
+      const color = palette[i % palette.length];
+      const path = g.append('path').datum(series.values).attr('fill', 'none').attr('stroke', color)
+        .attr('stroke-width', 2.8).attr('d', line);
+      const length = path.node()?.getTotalLength?.() || 0;
+      if (length) path.attr('stroke-dasharray', `${length} ${length}`).attr('stroke-dashoffset', length)
+        .transition().duration(1600).ease(d3.easeCubicOut).attr('stroke-dashoffset', 0);
+      g.selectAll(`.food-district-dot-${i}`).data(series.values).enter().append('circle')
+        .attr('cx', (d) => x(d.month)).attr('cy', (d) => y(d.value)).attr('r', 0)
+        .attr('fill', color).attr('stroke', '#fff').attr('stroke-width', 1.2)
+        .attr('data-series', series.name).attr('data-val', (d) => d.value).attr('data-x', (d) => d.month)
+        .on('mousemove', (event, d) => showD3Tooltip(tip, event, `${series.name}\n${d.month}: ${d.value.toLocaleString()} confirmed parcels`))
+        .on('mouseleave', () => hideD3Tooltip(tip))
+        .transition().delay((_, index) => index * 45).duration(700).attr('r', 4.5);
+    });
+    const legend = document.createElement('div');
+    legend.className = 'd3-legend d3-district-legend';
+    legend.innerHTML = rows.map((series, i) => `<span class="d3-legend-item"><span class="d3-legend-swatch" style="background:${palette[i % palette.length]}"></span>${esc(series.name)}</span>`).join('');
+    targetEl.appendChild(legend);
   }
 
   function drawD3VolumeGroupedBars(targetEl, wards) {
@@ -3103,7 +3223,7 @@
       })
       .on('mouseleave', () => hideD3Tooltip(tip))
       .transition()
-      .duration(450)
+      .duration(850)
       .attr('y', (d) => y(d.value))
       .attr('height', (d) => Math.max(0, innerH - y(d.value)));
   }
@@ -3204,7 +3324,7 @@
       })
       .on('mouseleave', () => hideD3Tooltip(tip))
       .transition()
-      .duration(480)
+      .duration(900)
       .attr('r', (d) => r(d.households));
 
     nodes
@@ -3272,7 +3392,7 @@
       })
       .on('mouseleave', () => hideD3Tooltip(tip))
       .transition()
-      .duration(450)
+      .duration(850)
       .attr('width', (d) => x(d.avg_turnaround_hours));
 
     g.selectAll('.speed-label')
@@ -3383,12 +3503,17 @@
     const provSel = document.getElementById('d3-filter-province');
     const sortSel = document.getElementById('d3-sort-wards');
     let filtersHydrated = false;
+    let cachedMetrics = null;
 
-    async function loadMetrics() {
-      const params = new URLSearchParams();
-      if (catSel.value) params.set('category', catSel.value);
-      if (provSel.value) params.set('province', provSel.value);
-      const data = await c.api(`/api/admin/distribution-metrics?${params.toString()}`);
+    async function loadMetrics(forceRefresh = false) {
+      let data = cachedMetrics;
+      if (forceRefresh || !data) {
+        const params = new URLSearchParams();
+        if (catSel.value) params.set('category', catSel.value);
+        if (provSel.value) params.set('province', provSel.value);
+        data = await c.api(`/api/admin/distribution-metrics?${params.toString()}`);
+        if (data?.ok) cachedMetrics = data;
+      }
       if (!data?.ok) {
         c.toast(data?.error || 'Could not load distribution metrics.', 'error');
         return;
@@ -3418,6 +3543,7 @@
         <div class="stat-card"><span class="stat-label">Avg Delivery Speed</span><strong class="stat-val tabular">${esc(String(k.avg_turnaround_hours))}h</strong><span class="stat-sub">SLA target &le; 24.0 hrs</span></div>
         <div class="stat-card"><span class="stat-label">Households Reached</span><strong class="stat-val tabular">${esc(k.total_households.toLocaleString())}</strong><span class="stat-sub">${esc(String(k.pending_stage1_count))} awaiting Stage 1</span></div>
       `;
+      window.SisonkeAnimations?.countUp?.(document.getElementById('d3-kpi-row'));
 
       const wards = [...(data.wards || [])];
       if (sortSel.value === 'speed_asc') {
@@ -3539,7 +3665,7 @@
                 }),
               });
               c.toast(`Assigned volunteer → ${res.request.assigned_volunteer_name || res.request.status}`);
-              loadMetrics();
+              loadMetrics(true);
             }
           );
           return;
@@ -3550,7 +3676,7 @@
         });
         if (res?.ok) {
           c.toast(`Updated ${res.request.reference_number} → ${res.request.status.replace(/_/g, ' ')}`);
-          loadMetrics();
+          loadMetrics(true);
         } else {
           c.toast(res?.error || 'Could not update workflow stage.', 'error');
         }
@@ -3585,18 +3711,22 @@
               }),
             });
             c.toast(`Delivery ${res.delivery.reference_number} recorded! Remaining open: ${res.remaining_quantity}`);
-            loadMetrics();
+            loadMetrics(true);
           }
         );
       }
     });
 
-    catSel.addEventListener('change', loadMetrics);
-    provSel.addEventListener('change', loadMetrics);
-    sortSel.addEventListener('change', loadMetrics);
-    document.getElementById('d3-refresh-btn')?.addEventListener('click', loadMetrics);
+    const reloadFilteredMetrics = () => {
+      cachedMetrics = null;
+      return loadMetrics(true);
+    };
+    catSel.addEventListener('change', reloadFilteredMetrics);
+    provSel.addEventListener('change', reloadFilteredMetrics);
+    sortSel.addEventListener('change', () => loadMetrics());
+    document.getElementById('d3-refresh-btn')?.addEventListener('click', reloadFilteredMetrics);
 
-    await loadMetrics();
+    await loadMetrics(true);
   }
 
   // ---------------------------------------------------------------------------
@@ -3690,5 +3820,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
   }
   // the workspace bar only has a height once it is shown after sign-in
-  setInterval(measure, 1500);
+  setInterval(function () { if (!document.hidden) measure(); }, 4000);
 })();

@@ -1,5 +1,5 @@
 /* Sisonke Community Network — Offline-First Service Worker */
-const CACHE_NAME = 'sisonke-pwa-v24';
+const CACHE_NAME = 'sisonke-pwa-v25';
 const BASE = '__SISONKE_SW_BASE__'.startsWith('__') ? '' : '__SISONKE_SW_BASE__';
 const PUB = '__SISONKE_SW_PUBLIC__'.startsWith('__') ? '' : '__SISONKE_SW_PUBLIC__';
 
@@ -25,6 +25,7 @@ const APP_SHELL = [
   `${PUB}/js/communitySupport.js`,
   `${PUB}/js/offlineDrafts.js`,
   `${PUB}/js/connectionsHub.js`,
+  `${PUB}/js/liveMotion.js`,
   `${PUB}/js/app.js`,
   `${PUB}/js/profileLock.js`,
   `${PUB}/js/aiHelper.js`,
@@ -92,6 +93,24 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Static files: answer instantly from cache, refresh the cache in the background.
+  // (index.php already stamps every css/js URL with ?v=<mtime>, so a new release is fetched fresh.)
+  if (/\.(?:css|js|png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname) && !routeParam) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        const network = fetch(req)
+          .then((res) => {
+            if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => undefined);
+            return res;
+          })
+          .catch(() => cached || Response.error());
+        return cached || network;
+      })
     );
     return;
   }

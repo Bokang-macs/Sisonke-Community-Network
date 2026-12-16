@@ -36,8 +36,11 @@ function api_handle_geo(string $method, string $path, array $body): bool
             'province' => $p['province'] ?? '',
             'lat' => (float) ($p['lat'] ?? -26.2041),
             'lng' => (float) ($p['lng'] ?? 28.0473),
+            'place_id' => $p['place_id'] ?? '',
+            'types' => $p['types'] ?? [],
+            'source' => $p['source'] ?? 'local_directory',
         ], $results);
-        json_response(['ok' => true, 'places' => $places, 'results' => $results]);
+        json_response(['ok' => true, 'provider' => env_val('GOOGLE_MAPS_API_KEY') !== '' ? 'Google Geocoding + Sisonke directory' : 'Sisonke directory', 'places' => $places, 'results' => $results]);
     }
 
     if ($method === 'GET' && $path === '/geo/reverse') {

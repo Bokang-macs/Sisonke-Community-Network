@@ -321,6 +321,30 @@ html[data-theme="dark"] .inst-picker-results {
   color: #ecf4f2;
 }
 
+html[data-theme="dark"] .reg-step-pill {
+  background: #172437;
+  border-color: rgba(148, 179, 174, 0.38);
+  color: #d5e4e2;
+}
+
+html[data-theme="dark"] .reg-step-pill:hover {
+  background: #20344a;
+  border-color: #5eead4;
+  color: #f3fbfa;
+}
+
+html[data-theme="dark"] .reg-step-pill.is-active {
+  background: #0f766e;
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .reg-step-pill.is-done {
+  background: rgba(38, 144, 73, 0.22);
+  border-color: rgba(110, 231, 183, 0.58);
+  color: #a7f3d0;
+}
+
 html[data-theme="dark"] .completion-item {
   background: rgba(148, 179, 174, 0.08);
   color: #cbdcd8;

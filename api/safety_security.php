@@ -122,7 +122,7 @@ function api_handle_safety_security(string $method, string $path, array $body): 
         }
         $scans = array_values(array_filter($db['threatScans'] ?? [], 'is_array'));
         $providers = [
-            ['name' => 'CIRCL hashlookup', 'configured' => function_exists('curl_init'), 'env_var' => ''],
+            ['name' => 'CIRCL hashlookup', 'configured' => function_exists('curl_init'), 'env_var' => '', 'note' => 'Hash indicators only'],
             ['name' => 'AbuseIPDB', 'configured' => env_val('ABUSEIPDB_API_KEY') !== '', 'env_var' => 'ABUSEIPDB_API_KEY'],
             ['name' => 'VirusTotal', 'configured' => env_val('VIRUSTOTAL_API_KEY') !== '', 'env_var' => 'VIRUSTOTAL_API_KEY'],
             ['name' => 'AlienVault OTX', 'configured' => env_val('OTX_API_KEY') !== '', 'env_var' => 'OTX_API_KEY'],
@@ -155,7 +155,25 @@ function api_handle_safety_security(string $method, string $path, array $body): 
         sisonke_require_api_user();
         $indicator = (string) ($body['indicator'] ?? ($body['url'] ?? ($body['text'] ?? '')));
         $type = (string) ($body['type'] ?? 'auto');
-        json_response(array_merge(['ok' => true], ThreatIntelligenceService::scanIndicator($indicator, $type)));
+        $scan = ThreatIntelligenceService::scanIndicator($indicator, $type);
+        $results = array_map(static fn (array $src): array => [
+            'source' => $src['name'] ?? 'Threat provider',
+            'status' => $src['status'] ?? 'unavailable',
+            'detail' => $src['note'] ?? 'No details returned.',
+        ], $scan['sources'] ?? []);
+        try {
+            SisonkeStore::update(static function (array &$db) use ($scan): void {
+                if (!isset($db['threatScans']) || !is_array($db['threatScans'])) $db['threatScans'] = [];
+                $db['threatScans'][] = ['id' => SisonkeStore::nextId($db['threatScans']), 'type' => $scan['type'] ?? '', 'status' => $scan['status'] ?? 'unavailable', 'externalChecked' => $scan['externalChecked'] ?? false, 'at' => now_iso()];
+                if (count($db['threatScans']) > 500) $db['threatScans'] = array_slice($db['threatScans'], -500);
+            });
+        } catch (Throwable) {}
+        json_response(['ok' => true, 'scan' => [
+            'overall' => $scan['verdict'] ?? 'unavailable',
+            'risk_level' => $scan['riskScore'] ?? 0,
+            'results' => $results,
+            'summary' => $scan['summary'] ?? '',
+        ], 'details' => $scan]);
     }
 
     if ($method === 'POST' && $path === '/security/hash-file') {
@@ -232,6 +250,36 @@ function api_handle_safety_security(string $method, string $path, array $body): 
             $byCategory[] = ['category' => $catSlug, 'requested' => $requested];
         }
         $realTimeline = sisonke_build_real_timeline($db);
+        // Verified food parcel deliveries by ward/district and month. Volunteer declarations
+        // alone are excluded: only beneficiary YES/PARTIALLY confirmations count as received.
+        $monthKeys = [];
+        $monthCursor = new DateTimeImmutable('first day of this month 00:00:00', new DateTimeZone('UTC'));
+        for ($offset = 11; $offset >= 0; $offset--) $monthKeys[] = $monthCursor->modify("-{$offset} months")->format('Y-m');
+        $foodDistrictTotals = [];
+        $foodDistrictBuckets = [];
+        foreach (($db['deliveries'] ?? []) as $delivery) {
+            if (normalize_category_slug((string) ($delivery['category'] ?? '')) !== 'food') continue;
+            $response = strtoupper((string) ($delivery['confirmationStatus'] ?? ''));
+            if (!in_array($response, ['YES', 'PARTIALLY'], true) && empty($delivery['memberConfirmed'])) continue;
+            $deliveredAt = (string) ($delivery['deliveredAt'] ?? ($delivery['confirmedAt'] ?? ''));
+            $stamp = $deliveredAt !== '' ? strtotime($deliveredAt) : false;
+            if ($stamp === false) continue;
+            $month = gmdate('Y-m', $stamp);
+            if (!in_array($month, $monthKeys, true)) continue;
+            $district = trim((string) ($delivery['district'] ?? ($delivery['ward'] ?? 'Other district')));
+            $quantity = $response === 'PARTIALLY'
+                ? max(0, (int) ($delivery['actualQuantityReceived'] ?? 0))
+                : max(0, (int) ($delivery['actualQuantityReceived'] ?? ($delivery['delivered'] ?? 0)));
+            $foodDistrictTotals[$district] = ($foodDistrictTotals[$district] ?? 0) + $quantity;
+            $foodDistrictBuckets[$district][$month] = ($foodDistrictBuckets[$district][$month] ?? 0) + $quantity;
+        }
+        arsort($foodDistrictTotals);
+        $foodDistrictTotals = array_slice($foodDistrictTotals, 0, 6, true);
+        $monthlyFoodByDistrict = ['months' => $monthKeys, 'districts' => []];
+        foreach ($foodDistrictTotals as $district => $_total) {
+            $monthlyFoodByDistrict['districts'][$district] = [];
+            foreach ($monthKeys as $month) $monthlyFoodByDistrict['districts'][$district][] = (int) ($foodDistrictBuckets[$district][$month] ?? 0);
+        }
         $reqs = array_values(array_filter($db['requests'] ?? [], 'is_array'));
         $dons = array_values(array_filter($db['donations'] ?? [], 'is_array'));
         $target = 0; $pledgedQty = 0; $active = 0; $outstanding = 0; $pctSum = 0.0; $pctN = 0; $pending = 0; $fulfilled = 0;
@@ -248,7 +296,13 @@ function api_handle_safety_security(string $method, string $path, array $body): 
         $received = 0;
         foreach ($dons as $d) { $received += (int) ($d['quantity'] ?? ($d['quantityAvailable'] ?? 0)); }
         $distributed = 0;
-        foreach (($db['deliveries'] ?? []) as $dv) { $distributed += (int) ($dv['delivered'] ?? 0); }
+        foreach (($db['deliveries'] ?? []) as $dv) {
+            $receipt = strtoupper((string) ($dv['confirmationStatus'] ?? ''));
+            if (!in_array($receipt, ['YES', 'PARTIALLY'], true) && !($receipt === '' && !empty($dv['memberConfirmed']))) continue;
+            $distributed += $receipt === 'PARTIALLY'
+                ? max(0, (int) ($dv['actualQuantityReceived'] ?? 0))
+                : max(0, (int) ($dv['actualQuantityReceived'] ?? ($dv['delivered'] ?? 0)));
+        }
         $monetary = 0.0;
         foreach (($db['pledges'] ?? []) as $pg) { $monetary += (float) ($pg['amountZar'] ?? ($pg['amount'] ?? 0)); }
         $struggling = [];
@@ -279,6 +333,7 @@ function api_handle_safety_security(string $method, string $path, array $body): 
             'by_category' => $byCategory,
             'category_trends' => $realTimeline,
             'monthly_trend' => $realTimeline,
+            'monthly_food_by_district' => $monthlyFoodByDistrict,
             'struggling_communities' => $struggling,
             'privacy_notice' => 'Aggregated, ward-level figures only. No names, phone numbers, IDs or household addresses are shown.',
         ];
@@ -308,6 +363,26 @@ function api_handle_safety_security(string $method, string $path, array $body): 
             'totalHouseholdsReached' => $totalHH,
             'updatedAt' => now_iso(),
         ]);
+    }
+
+    if ($method === 'POST' && $path === '/reports/export') {
+        sisonke_require_admin();
+        $report = is_array($body['report'] ?? null) ? $body['report'] : [];
+        if ($report === []) json_response(['ok' => false, 'error' => 'There is no generated report to export.'], 422);
+        $lines = [implode(',', array_map('sisonke_csv_safe', ['Section', 'Item', 'Value']))];
+        foreach ($report as $section => $value) {
+            if (is_array($value)) {
+                foreach ($value as $key => $item) {
+                    $lines[] = implode(',', array_map('sisonke_csv_safe', [(string) $section, (string) $key, is_scalar($item) ? (string) $item : json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]));
+                }
+            } else {
+                $lines[] = implode(',', array_map('sisonke_csv_safe', ['Report', (string) $section, (string) $value]));
+            }
+        }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="sisonke-ai-report-' . gmdate('Y-m-d') . '.csv"');
+        echo "\xEF\xBB\xBF" . implode("\r\n", $lines);
+        exit;
     }
 
     if ($method === 'GET' && in_array($path, ['/analytics/export', '/audit/export', '/reports/export'], true)) {

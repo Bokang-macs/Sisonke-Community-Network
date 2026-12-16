@@ -37,6 +37,7 @@ function sisonke_load_env(?string $envPath = null): void
         : [
             dirname(SISONKE_ROOT) . '/.env', // Preferred: outside web root
             SISONKE_ROOT . '/.env',          // Fallback: protected by .htaccess FilesMatch
+            SISONKE_ROOT . '/.env.txt',      // Windows deployments that retain the supplied filename
             SISONKE_ROOT . '/env',           // Some zip/FTP tools drop the leading dot
         ];
 

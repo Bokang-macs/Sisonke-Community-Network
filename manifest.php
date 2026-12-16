@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Sisonke Community Network — Dynamic Web App Manifest Endpoint
- * Outputs a standards-compliant PWA manifest that works on both root domains and XAMPP subfolders.
+ * Outputs a standards-compliant PWA manifest for hosted root domains and subfolders.
  */
 
 require_once __DIR__ . '/config/app.php';

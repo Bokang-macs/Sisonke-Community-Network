@@ -11,7 +11,7 @@ Sisonke Community Network is an installable Progressive Web App (PWA) for commun
 Every user signs in under one of **4 strictly isolated roles**, enforced on both the server (RBAC + API guards + AAA audit logging of `authorization_denied`) and client workspace navigation:
 
 1. **Community Member (`community_member`)**
-   - **Capabilities**: Browse verified schemes & grant directories, check grant eligibility ("Am I Eligible?"), submit assistance requests, **confirm when help has been received**, file appeals or service complaints, apply to youth/skills opportunities, manage household & minor dependants, keep contact & settlement details up to date, and report scams or anyone demanding an application fee.
+   - **Capabilities**: Browse verified schemes & grant directories, submit assistance requests, **confirm when help has been received**, file appeals or service complaints, apply to youth/skills opportunities, manage household & minor dependants, keep contact & settlement details up to date, and report scams or anyone demanding an application fee. The separate eligibility checker and “Needs & Safe Contact” page are removed.
    - **Safeguards**: Truthful information pledge, zero application fees guarantee, and strict privacy isolation (only you can access your household and request history).
 
 2. **Donor (`donor`)**
@@ -24,48 +24,36 @@ Every user signs in under one of **4 strictly isolated roles**, enforced on both
 
 4. **Platform Administrator (`platform_admin`)**
    - **Capabilities**: Unified **Approvals & Appeals Command** (nothing goes live before Admin Accept or Reject with written reasons across requests, donations, discover/workflow pledges, volunteer claims, opportunity posts, user verifications, community appeals, and scam/fee reports), **D3.js Donation Distribution Dashboard**, **Urgent Needs & Struggling Communities line graphs**, Resource Matching Engine, Identity & Household Verification Hub, Fraud & Cybersecurity Threat Intel, and **CSV, Excel (`.xlsx`), and watermarked PDF (with Sisonke logo)** exports.
-   - **Strict Isolation**: Platform Administrators manage operations and governance **only** — Member-only pages (`Household`, `Schemes Directory`, `Eligibility Checker`, `Appeals`) and assistance request forms are strictly excluded from the Admin workspace and blocked (`403 Forbidden`) at the API layer.
+   - **Strict Isolation**: Platform Administrators manage operations and governance **only** — Member-only pages (`Household`, `Schemes Directory`, `Appeals`) and assistance request forms are strictly excluded from the Admin workspace and blocked (`403 Forbidden`) at the API layer.
 
 ---
 
-## Two PHP Apps in This Repository
+## Project Layout and Hosting
 
-1. **Root app (PWA + PHP API)**  
-   `index.php`, `public/` (client JS/CSS/PWA assets) and `api/` (PHP router and routes). Runs on XAMPP / Apache or any PHP 7.4+ / 8.x host. No Node.js, npm or build step is needed.
-2. **Modular PHP 8.1+ / MySQL App (`/Sisonke Community Network/`)**  
-   Structured for **XAMPP / Apache + MySQL** deployment with PDO prepared statements, CSRF guards, role-isolated portals (`actors/members`, `actors/volunteers`, `actors/donators`, `admin/`), consolidated schema in `database/schema.sql`, and mock/seed data in `database/seed_mock.sql`.
+The deliverable is the complete PHP application tree: `index.php`, `api/`, `config/`, `includes/`, `actors/`, `admin/`, `public/`, `services/`, and `database/`. It uses PHP, PDO/MySQL, HTML, CSS, and ordinary JavaScript. It does not need Node.js, npm, TypeScript, or a build step.
 
-> **Production Recommendation:** Pick **one** stack when deploying for real users and use **MySQL over HTTPS** (`TRUST_HTTPS=1`, `DEMO_MODE=false`, and a strong `SESSION_SECRET`).
+Deployment target: **InfinityFree**, with the app files uploaded to `htdocs` and MySQL imported through the InfinityFree phpMyAdmin. See [DEPLOY.md](DEPLOY.md). The free hosting database is not remotely accessible from desktop database tools. Run and maintain the app with PHP; Node.js, npm, and a JavaScript build step are not required.
 
 ---
 
-## Quick Start (PHP)
+## Demo Accounts
 
-```bash
-cp .env.example .env     # then fill in the values you need
-php -S localhost:8000 -t . # quick local server (or copy the folder into XAMPP htdocs)
-```
-
----
-
-## Demo & XAMPP Test Accounts (`Machete@15`)
-
-Password for **all** demo and XAMPP seeded accounts (override via `DEMO_SEED_PASSWORD`, or set `DEMO_MODE=false` to disable demo accounts): **`Machete@15`**
+The SQL demo seed contains demonstration accounts. Keep `DEMO_MODE=false` for a public deployment and change any demonstration passwords before using seeded accounts.
 
 ### Demo Accounts (`Machete@15`)
 
 | Role | Email | Key Workflows |
 | :--- | :--- | :--- |
-| **Community Member** | `member.matsulu@sisonke.demo` | Schemes, eligibility checker, requests, confirm receipt, appeals, report scams/fees |
+| **Community Member** | `member.matsulu@sisonke.demo` | Schemes, requests, confirm receipt, appeals, report scams/fees |
 | **Donor** | `donor.ubuntu@sisonke.demo` | Search community needs, pledge/donate, plan-change notice, zero-PII impact stories, D3 charts |
 | **Volunteer** | `volunteer.mbombela@sisonke.demo` | Claim & view tasks, confirm community deliveries, report unable early, child safety desk, D3 charts |
 | **Platform Administrator** | `coordinator@sisonke.demo` | Admin Accept/Reject gatekeeper, D3 distribution & struggling-community line graphs, AAA audit, CSV/Excel/PDF exports |
 
-### XAMPP MySQL Setup (`sisonke_community_network`)
-1. Start Apache and MySQL in XAMPP Control Panel (defaults: host `127.0.0.1`, port `3306`, user `root`, blank password).
-2. Open **phpMyAdmin** (`http://localhost/phpmyadmin`) → **Import** → select `database/schema.sql` (or `Sisonke Community Network/database/schema/schema.sql`) → **Go** to create the database and all tables.
-3. Then click **Import** again → select `database/seed_mock.sql` (or `Sisonke Community Network/database/seeds/seed_mock.sql`) → **Go** to load all reference and mock data.
-4. XAMPP test logins (password **`Machete@15`**): `admin@sisonke.test`, `thandi.member@sisonke.test`, `sipho.member@sisonke.test`, `lerato.member@sisonke.test`, `donor.ubuntu@sisonke.test`, `donor.machete@sisonke.test`, `kagiso.volunteer@sisonke.test`, `zanele.volunteer@sisonke.test`.
+### InfinityFree Database Setup
+1. Select the database listed in your InfinityFree control panel in phpMyAdmin.
+2. Import `database/schema.sql`, then `database/demo.sql` into a clean database.
+3. Copy `.env.infinityfree.example` to `.env`, add your current MySQL password and site URL, then upload all project files and folders to `htdocs`.
+4. Review [DEPLOY.md](DEPLOY.md) before going live. Never upload a configured `.env` to a public file sharing service.
 
 ---
 
@@ -88,13 +76,13 @@ Password for **all** demo and XAMPP seeded accounts (override via `DEMO_SEED_PAS
 ## Key Environment Variables (`.env.example`)
 
 - **Required in production:** `SESSION_SECRET`, `TRUST_HTTPS=1`, `DEMO_MODE=false`
-- **Optional (graceful degradation if omitted):** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GOOGLE_MAPS_API_KEY`, `DB_*` (MySQL/XAMPP), `BREVO_*` (email notifications), `VIRUSTOTAL_API_KEY`, `ABUSEIPDB_API_KEY`, `OTX_API_KEY`
+- **Optional (graceful degradation if omitted):** `GOOGLE_API_KEY` (or `GEMINI_API_KEY`), `GEMINI_MODEL` / `GEMINI_MODELS`, `GOOGLE_MAPS_API_KEY`, `BREVO_*` (email notifications), `VIRUSTOTAL_API_KEY`, `ABUSEIPDB_API_KEY`, `OTX_API_KEY`. Gemini calls run from PHP on the server; the browser never receives the key.
 
 ## Roles, Pages and Approval Rules
 
 | Role | Main pages | Responsibilities |
 | :--- | :--- | :--- |
-| Community member | Schemes, Eligibility, Assistance, Appeals, Safety | Be truthful, keep contacts current, confirm receipt, report scams and fee requests |
+| Community member | Schemes, Assistance, Appeals, Safety | Be truthful, keep contacts current, confirm receipt, report scams and fee requests |
 | Donor | Discover needs, Donations, Impact stories, Safety | Deliver on time, give safe items, report plan changes, no private contact with recipients |
 | Volunteer | Assignments, Distributions, Safety | Finish tasks or report you cannot, protect data, never ask for payment, report child safety concerns |
 | Administrator | Approvals, dashboards, verification, audit | Accept or reject with fair reasons |

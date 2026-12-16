@@ -237,6 +237,28 @@ function api_handle_opportunities_notifications(string $method, string $path, ar
             }
             $out[] = $fp;
         }
+        $sort = strtolower(trim((string) ($_GET['sort'] ?? 'newest')));
+        if (!in_array($sort, ['recommended', 'newest', 'oldest', 'title'], true)) {
+            $sort = 'newest';
+        }
+        usort($out, static function (array $a, array $b) use ($sort): int {
+            if ($sort === 'title') {
+                return strcasecmp((string) ($a['title'] ?? ''), (string) ($b['title'] ?? ''));
+            }
+            $aDate = strtotime((string) ($a['created_at'] ?? '')) ?: 0;
+            $bDate = strtotime((string) ($b['created_at'] ?? '')) ?: 0;
+            if ($sort === 'oldest') {
+                return $aDate <=> $bDate;
+            }
+            if ($sort === 'recommended') {
+                $aOpen = max(0, (int) ($a['quantity_slots'] ?? 0) - (int) ($a['filled_slots'] ?? 0));
+                $bOpen = max(0, (int) ($b['quantity_slots'] ?? 0) - (int) ($b['filled_slots'] ?? 0));
+                if (($aOpen > 0) !== ($bOpen > 0)) {
+                    return ($bOpen > 0) <=> ($aOpen > 0);
+                }
+            }
+            return $bDate <=> $aDate;
+        });
         json_response(['ok' => true, 'posts' => $out]);
     }
 

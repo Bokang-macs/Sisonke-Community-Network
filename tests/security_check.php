@@ -72,11 +72,9 @@ foreach (['function h(', 'function js_json(', 'function safe_url(', 'use_strict_
     $assert(str_contains($secCfg, $needle), "Missing security safeguard '{$needle}' in config/security.php");
 }
 
-// 6. Protected directories blocked in .htaccess and router.php
+// 6. Protected directories blocked by the production Apache configuration
 $htaccess = (string) file_get_contents($root . '/.htaccess');
-$router = (string) file_get_contents($root . '/router.php');
 $assert((bool) preg_match('/tests/i', $htaccess), '.htaccess must block direct HTTP access to /tests');
-$assert((bool) preg_match('/tests/i', $router), 'router.php must block direct HTTP access to /tests');
 $assert(is_file($root . '/storage/.htaccess'), 'Missing storage/.htaccess');
 $assert(is_file($root . '/storage/uploads/.htaccess'), 'Missing storage/uploads/.htaccess');
 

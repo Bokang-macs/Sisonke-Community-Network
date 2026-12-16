@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Sisonke Community Network — Main PHP Entry Point
- * Serves public/index.html with automatic XAMPP subfolder base-path, CSRF token, and PHP API shims.
+ * Serves public/index.html with automatic mount base-path, CSRF token, and PHP API shims.
  */
 
 require_once __DIR__ . '/config/app.php';
@@ -23,7 +23,7 @@ if (!is_file($htmlPath)) {
 $html = (string) file_get_contents($htmlPath);
 $publicPrefix = ($base !== '' ? $base : '') . '/public';
 
-// Prefix root-relative static asset URLs cleanly for both XAMPP subfolders and root domains
+// Prefix root-relative static asset URLs cleanly for hosted subfolders and root domains
 $html = preg_replace(
     '#\b(href|src)=(["\'])/(css|js|assets)/#i',
     '$1=$2' . $publicPrefix . '/$3/',

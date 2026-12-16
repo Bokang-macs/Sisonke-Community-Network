@@ -26,12 +26,15 @@ const state = {
   data: null,
   view: 'overview',
   filters: { search: '', country: '', status: '', quick: 'all' },
+  donationFilters: { query: '', status: '' },
   pages: {},
   selectedCommunityId: null,
   aiAnswer: '',
   aiError: '',
   aiLoading: false,
   matchAiAnswer: '',
+  matchPlan: null,
+  matchAiSource: '',
   matchAiLoading: false,
   demoMode: false,
   realtimeAnalysis: null,
@@ -60,9 +63,17 @@ function esc(str) {
   }[c]));
 }
 
+// Count-up numbers and chart motion live in /js/liveMotion.js (loaded before this file runs).
+window.SisonkeAnimations = window.SisonkeAnimations || {};
+
 // The server sends role permissions such as "submit_request"; the pages ask for dotted names.
 const PERMISSION_ALIASES = {
   'assistance.request': ['submit_request'],
+  // Admin-only: without these the Approve / Reject / Confirm Delivery / Post Assignment controls never appeared.
+  'matching.view': ['review_requests'],
+  'matching.decide': ['review_requests'],
+  'distributions.manage': ['review_requests'],
+  'volunteers.assign': ['assign_volunteers'],
 };
 
 function can(perm) {
@@ -153,6 +164,13 @@ function bindPagination(rootEl, rerenderMapOrFn) {
 }
 
 async function downloadExportFile(url, { method = 'GET', body = null, filename = 'sisonke-export' } = {}) {
+  const wantsPdf = /\.pdf$/i.test(filename);
+  const wantsExcel = /\.xlsx?$/i.test(filename);
+  const printWindow = wantsPdf ? window.open('', '_blank') : null;
+  if (wantsPdf && !printWindow) {
+    toast('Allow the report preview pop-up to print or save this branded PDF.');
+    return false;
+  }
   try {
     const m = method.toUpperCase();
     if (m !== 'GET' && !state.csrfToken) {
@@ -171,10 +189,48 @@ async function downloadExportFile(url, { method = 'GET', body = null, filename =
     });
     if (!res.ok) {
       const errJson = await res.json().catch(() => null);
+      printWindow?.close();
       toast(errJson?.error || `Export failed (HTTP ${res.status}).`);
       return false;
     }
     const blob = await res.blob();
+    if (wantsPdf) {
+      const raw = await blob.text();
+      const rows = parseExportContent(raw);
+      const logoPath = window.SisonkeAsset ? window.SisonkeAsset('assets/images/logo.png') : '/assets/images/logo.png';
+      const logoUrl = new URL(logoPath, window.location.href).href;
+      const title = String(filename).replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ');
+      printWindow.document.open();
+      printWindow.document.write(brandedPrintDocument(title, rows, logoUrl));
+      printWindow.document.close();
+      let printStarted = false;
+      const startPrint = () => {
+        if (printStarted || printWindow.closed) return;
+        printStarted = true;
+        printWindow.focus();
+        printWindow.print();
+      };
+      printWindow.addEventListener('load', () => setTimeout(startPrint, 350), { once: true });
+      setTimeout(startPrint, 900);
+      toast('Branded report opened. Choose “Save as PDF” in the print window.');
+      return true;
+    }
+    if (wantsExcel) {
+      const rows = parseExportContent(await blob.text());
+      const html = `<!doctype html><html><head><meta charset="utf-8"></head><body><table border="1"><tbody>${rows.map((record) => `<tr>${record.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
+      const excelBlob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+      const excelUrl = URL.createObjectURL(excelBlob);
+      const excelLink = document.createElement('a');
+      const excelName = (filename || 'sisonke-export.xlsx').replace(/\.xlsx?$/i, '.xls');
+      excelLink.href = excelUrl;
+      excelLink.download = excelName;
+      document.body.appendChild(excelLink);
+      excelLink.click();
+      excelLink.remove();
+      setTimeout(() => URL.revokeObjectURL(excelUrl), 2500);
+      toast(`Downloaded Excel-readable ${excelName}`);
+      return true;
+    }
     const disp = res.headers.get('Content-Disposition') || '';
     const match = disp.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
     const resolvedName = match ? decodeURIComponent(match[1].replace(/"/g, '').trim()) : filename;
@@ -189,21 +245,103 @@ async function downloadExportFile(url, { method = 'GET', body = null, filename =
     toast(`Downloaded ${resolvedName}`);
     return true;
   } catch (err) {
+    printWindow?.close();
     toast(err.message || 'Export download failed.');
     return false;
+  }
+}
+
+function parseExportCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  const input = String(text || '').replace(/^\uFEFF/, '');
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (char === '"' && quoted && input[i + 1] === '"') { cell += '"'; i++; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) { row.push(cell); cell = ''; }
+    else if ((char === '\n' || char === '\r') && !quoted) {
+      if (char === '\r' && input[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some((part) => part !== '')) rows.push(row);
+      row = [];
+    } else cell += char;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function parseExportContent(text) {
+  try {
+    const parsed = JSON.parse(String(text || ''));
+    const source = parsed.popiaExport || parsed.report || parsed;
+    if (source?.table?.columns && Array.isArray(source.table.rows)) return [source.table.columns, ...source.table.rows];
+    return [['Field', 'Value'], ...Object.entries(source).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)])];
+  } catch {
+    return parseExportCsv(text);
+  }
+}
+
+function brandedPrintDocument(title, rows, logoUrl) {
+  const safe = (value) => esc(value);
+  const head = rows[0] || ['Sisonke Community Network Report'];
+  const bodyRows = rows.slice(1);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${safe(title)}</title><style>
+    @page{size:A4 landscape;margin:16mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#17272b;margin:0;position:relative}
+    body:before{content:"";position:fixed;inset:12%;z-index:0;background:url('${safe(logoUrl)}') center/contain no-repeat;opacity:.055;pointer-events:none}
+    header{display:flex;align-items:center;gap:16px;border-bottom:4px solid #14968c;padding:0 0 12px;margin-bottom:18px}
+    header img{width:60px;height:60px;object-fit:contain}header h1{margin:0;color:#102238;font-size:21px;text-transform:capitalize}header p{margin:4px 0 0;color:#53666a}
+    header,table,footer{position:relative;z-index:1}
+    table{width:100%;border-collapse:collapse;break-inside:auto}thead{display:table-header-group}th{background:#102238;color:white;text-align:left}th,td{border:1px solid #cbd5d8;padding:7px 9px;vertical-align:top;overflow-wrap:anywhere}tr{break-inside:avoid}tbody tr:nth-child(even){background:#f1f8f7}
+    footer{margin-top:18px;padding-top:8px;border-top:1px solid #d5dddd;color:#647476;font-size:10px}@media print{body:before{position:fixed}}
+  </style></head><body><header><img src="${safe(logoUrl)}" alt="Sisonke logo"><div><h1>${safe(title)}</h1><p>Sisonke Community Network · Together We Build Stronger Communities · ${safe(new Date().toLocaleString())}</p></div></header><table><thead><tr>${head.map((cell) => `<th>${safe(cell)}</th>`).join('')}</tr></thead><tbody>${bodyRows.map((record) => `<tr>${record.map((cell) => `<td>${safe(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table><footer>Official Sisonke Community Network report · Private information is limited to the signed-in administrator.</footer></body></html>`;
+}
+
+async function fetchApiWithRetry(url, options = {}, timeoutMs = 45000) {
+  const target = new URL(url, window.location.href);
+  const retryableGet = (options.method || 'GET').toUpperCase() === 'GET' && target.origin === window.location.origin && target.pathname.startsWith('/api/');
+  let attempt = 0;
+  while (true) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetch(target.href, { credentials: 'same-origin', ...options, signal: options.signal || controller.signal });
+    } catch (error) {
+      clearTimeout(timer);
+      if (retryableGet && attempt === 0 && error.name !== 'AbortError') {
+        attempt++;
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        continue;
+      }
+      if (error.name === 'AbortError') throw new Error('The request timed out. Check your connection and try again.');
+      throw new Error('Could not reach Sisonke. Check your connection and try again.');
+    }
+    clearTimeout(timer);
+    if (retryableGet && attempt === 0 && [502, 503, 504].includes(response.status)) {
+      attempt++;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      continue;
+    }
+    return response;
   }
 }
 
 async function api(url, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   if (method !== 'GET' && !state.csrfToken) {
-    const meRes = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    const meRes = await fetchApiWithRetry('/api/auth/me', { method: 'GET' }, 12000);
     const meJson = await meRes.json().catch(() => null);
     if (meJson?.csrfToken) state.csrfToken = meJson.csrfToken;
   }
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const headers = { ...(options.headers || {}) };
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body !== undefined && options.body !== null && !isFormData && !headers['Content-Type'] && !headers['content-type']) headers['Content-Type'] = 'application/json';
   if (state.csrfToken) headers['X-CSRF-Token'] = state.csrfToken;
-  const res = await fetch(url, { credentials: 'same-origin', ...options, headers });
+  const { _csrfRetried, timeoutMs, ...fetchOptions } = options;
+  const res = await fetchApiWithRetry(url, { ...fetchOptions, headers }, timeoutMs || (url.includes('/ai/assistant') ? 42000 : 45000));
   const rawBody = await res.text().catch(() => '');
   let json;
   try {
@@ -228,7 +366,7 @@ async function api(url, options = {}) {
     typeof json?.error === 'string' &&
     json.error.toLowerCase().includes('csrf')
   ) {
-    const meRes = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    const meRes = await fetchApiWithRetry('/api/auth/me', { method: 'GET' }, 12000);
     const meJson = await meRes.json().catch(() => null);
     if (meJson?.csrfToken) {
       state.csrfToken = meJson.csrfToken;
@@ -1068,7 +1206,16 @@ function stopRealtimeAnalysisPolling() {
   }
 }
 
+function resetLoginForm() {
+  const form = el('login-form');
+  if (!form) return;
+  form.reset();
+  const pwd = el('login-password-input');
+  if (pwd) { pwd.value = ''; pwd.type = 'password'; }
+}
+
 function showAuthGate() {
+  resetLoginForm();
   closeMobileDrawers();
   stopRealtimeAnalysisPolling();
   state.realtimeAnalysis = null;
@@ -1201,13 +1348,14 @@ function initAuthEvents() {
     if (oldAppeal) oldAppeal.remove();
     const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
+    state.loginInFlight = true;
     const creds = Object.fromEntries(new FormData(e.target));
     try {
       await api('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify(creds),
       });
-      await bootstrapApp();
+      await bootstrapApp({ afterLogin: true });
     } catch (err) {
       el('auth-error').textContent = err.message;
       el('auth-error').hidden = false;
@@ -1328,17 +1476,31 @@ async function handleLogout() {
   showAuthGate();
 }
 
-async function bootstrapApp() {
+async function bootstrapApp(opts = {}) {
+  // After a fresh sign-in, ask for the dashboard at the same time as the profile (one round trip saved).
+  const dashboardEarly = opts.afterLogin ? api('/api/dashboard').catch(() => null) : null;
   const me = await api('/api/auth/me');
   state.csrfToken = me.csrfToken;
   state.roleLabels = me.roleLabels || {};
   state.mapsApiKey = me.mapsApiKey || '';
   state.demoMode = Boolean(me.demoMode);
+  // Keep the four seeded role shortcuts available on the sign-in screen even
+  // when DEMO_MODE is off (for example, after importing database/demo.sql).
   window.SisonkeEnhancements?.syncDemoHelper?.(
-    Boolean(me.demoMode || me.demoAccountsEnabled),
+    true,
     Boolean(me.demoCustomPassword)
   );
   if (!me.authenticated) {
+    showAuthGate();
+    return;
+  }
+  if (opts.fresh) {
+    if (state.loginInFlight) return; // the person already started signing in on this page
+    // Page load / refresh: never sign anyone in automatically. Drop any session cookie left over
+    // from an earlier visit and ask for credentials.
+    await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+    state.user = null;
+    state.data = null;
     showAuthGate();
     return;
   }
@@ -1348,7 +1510,7 @@ async function bootstrapApp() {
   state.switchableRoles = me.switchableRoles || [];
   showWorkspace();
   updateUserChrome();
-  await refreshDashboard();
+  await refreshDashboard(dashboardEarly ? await dashboardEarly : null);
 }
 
 async function switchAccountRole(nextRole) {
@@ -1400,12 +1562,13 @@ function updateUserChrome() {
   }
 
   // Enforce strict bidirectional role & verification page isolation on sidebar + floating mobile drawer
-  const adminBlockedViews = new Set(['household', 'schemes', 'eligibility', 'discover', 'appeals', 'impact_stories']);
+  const adminBlockedViews = new Set(['household', 'schemes', 'discover', 'appeals', 'impact_stories']);
   const nonAdminBlockedViews = new Set([
     'admin_approvals', 'matching', 'distribution_dashboard', 'notification_admin',
     'analytics', 'security', 'identity_admin', 'audit',
   ]);
   const allowed = (state.allowedViews || ['overview', 'profile']).filter((v) => {
+    if (v === 'needs_search' || v === 'eligibility') return false;
     if (u.role === 'platform_admin') return !adminBlockedViews.has(v);
     return !nonAdminBlockedViews.has(v);
   });
@@ -1449,7 +1612,6 @@ function updateUserChrome() {
       overview: 'Aid updates, needs & guidance',
       assistance: 'Request help & confirm receipt',
       schemes: 'Grants, bursaries & food aid',
-      eligibility: 'Check matching grants fast',
       appeals: 'Fairness formula & appeals',
       safety: 'Report scams or fee demands',
     },
@@ -1533,8 +1695,8 @@ function updateUserChrome() {
   mobileDrawer.appendChild(mLogout);
 }
 
-async function refreshDashboard() {
-  const data = await api('/api/dashboard');
+async function refreshDashboard(preloaded) {
+  const data = preloaded && preloaded.communities ? preloaded : await api('/api/dashboard');
   state.data = data;
   if (Array.isArray(data.allowed_views)) {
     state.allowedViews = data.allowed_views;
@@ -1607,11 +1769,11 @@ function setPrimaryCta() {
     btn.textContent = 'Register My Skills';
     btn.hidden = false;
     btn.onclick = openRegisterSkillsModal;
-  } else if (view === 'profile' && can('assistance.request')) {
+  } else if (view === 'profile' && can('assistance.request') && state.user?.role !== 'platform_admin') {
     btn.textContent = 'New Request';
     btn.hidden = false;
     btn.onclick = openAssistanceRequestModal;
-  } else if (can('assistance.request')) {
+  } else if (can('assistance.request') && state.user?.role !== 'platform_admin') {
     btn.textContent = 'Request Assistance';
     btn.hidden = false;
     btn.onclick = openAssistanceRequestModal;
@@ -1638,9 +1800,7 @@ function renderCurrentView() {
     admin_approvals: 'Approvals & Appeals Queue (Admin Gatekeeper)',
     household: 'Household & Dependants Dashboard',
     schemes: 'Verified Schemes & Opportunities Directory',
-    eligibility: 'Am I Eligible? — Quick Scheme Checker',
     discover: 'Real-Time Donor Discovery & Smart Matching',
-    needs_search: 'Community Needs Search & Consent-Based Connections',
     impact_stories: 'Community Impact Stories (Zero Personal Data)',
     communities: 'Communities & Needs Assessments',
     organisations: 'Verified Organisations & Collection Hubs',
@@ -1711,7 +1871,7 @@ function renderCurrentView() {
     return;
   }
 
-  if (['schemes', 'eligibility', 'appeals', 'impact_stories'].includes(state.view) && window.SisonkeCommunityHub?.renderView) {
+  if (['schemes', 'appeals', 'impact_stories'].includes(state.view) && window.SisonkeCommunityHub?.renderView) {
     container.classList.remove('anim-rise');
     window.SisonkeCommunityHub.renderView(state.view, container);
     void container.offsetWidth;
@@ -1719,13 +1879,6 @@ function renderCurrentView() {
     return;
   }
 
-  if (state.view === 'needs_search' && window.SisonkeConnectionsHub?.renderNeedsSearchView) {
-    container.classList.remove('anim-rise');
-    window.SisonkeConnectionsHub.renderNeedsSearchView(container);
-    void container.offsetWidth;
-    container.classList.add('anim-rise');
-    return;
-  }
 
   if (['discover', 'organisations', 'distribution_dashboard', 'safety', 'analytics', 'security'].includes(state.view) && window.SisonkeEnhancements?.renderView) {
     if (Array.isArray(state.allowedViews) && !state.allowedViews.includes(state.view)) {
@@ -2491,7 +2644,16 @@ function renderDonationLifecycle(status) {
 
 function renderDonations() {
   const items = state.data.donations || [];
-  const pageMeta = paginateList(items, 'donations', PER_PAGE);
+  const query = String(state.donationFilters?.query || '').trim().toLowerCase();
+  const statusFilter = String(state.donationFilters?.status || '').toLowerCase();
+  const filteredItems = items.filter((d) => {
+    const status = String(d.status || '').toLowerCase();
+    if (statusFilter && status !== statusFilter) return false;
+    const searchable = [d.reference_number, d.category, d.item_name, d.donor_name, d.status, d.rejection_reason, d.plan_change_note, d.notes]
+      .map((x) => String(x || '')).join(' ').toLowerCase();
+    return !query || searchable.includes(query);
+  });
+  const pageMeta = paginateList(filteredItems, 'donations', PER_PAGE);
   const isAdmin = state.user?.role === 'platform_admin';
   return `
     <div class="card">
@@ -2503,6 +2665,15 @@ function renderDonations() {
         ${can('donations.create') && !isAdmin ? `<button type="button" class="btn-gold" data-open-modal="donation">Register Donation</button>` : ''}
       </div>
     </div>
+    <form id="donations-filter-form" class="card donations-search-form">
+      <label>Search donations<input type="search" name="donation_query" value="${esc(state.donationFilters?.query || '')}" placeholder="Reference, item, donor, pending, approved, rejected…" autocomplete="off"></label>
+      <label>Status<select name="donation_status">
+        <option value="" ${!statusFilter ? 'selected' : ''}>All statuses</option>
+        ${Array.from(new Set(items.map((d) => String(d.status || '').toLowerCase()).filter(Boolean))).sort().map((status) => `<option value="${esc(status)}" ${statusFilter === status ? 'selected' : ''}>${esc(status.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()))}</option>`).join('')}
+      </select></label>
+      <div class="donations-search-actions"><button type="submit" class="btn-teal">Search</button><button type="button" class="btn-subtle" data-donation-reset>Clear</button></div>
+      <div class="meta-line donations-search-count">Showing ${filteredItems.length} of ${items.length} database records</div>
+    </form>
     ${pageMeta.slice.length ? pageMeta.slice.map((d) => `
       <article class="row-card">
         <div class="row-card-main">
@@ -2538,9 +2709,56 @@ function renderDonations() {
             : ''}
         </div>
       </article>
-    `).join('') : '<div class="card"><p class="meta-line" style="margin:0">No data yet.</p></div>'}
+    `).join('') : `<div class="card"><p class="meta-line" style="margin:0">${items.length ? 'No donations match these search filters.' : 'No donation records yet.'}</p></div>`}
     ${renderPaginationBar(pageMeta, 'donations')}
   `;
+}
+
+function renderMatchPlanPanel() {
+  const plan = state.matchPlan;
+  if (!plan) {
+    return `<p class="meta-line" style="margin:8px 0 0">Press the button to gather available resources and open needs, match them like-for-like by urgency and location, and get a strategy. Nothing is allocated until you approve a match below.</p>`;
+  }
+  const r = plan.resources || {};
+  const n = plan.needs || {};
+  const t = plan.totals || {};
+  const stat = (label, value, sub) => `
+    <div class="kpi-card"><span class="kpi-value tabular">${esc(String(value))}</span><span class="kpi-label">${esc(label)}</span><span class="meta-line" style="font-size:0.78rem">${esc(sub)}</span></div>`;
+  const cats = plan.by_category || [];
+  const gaps = (plan.gaps || []).slice(0, 8);
+  const surplus = (plan.surplus || []).slice(0, 6);
+  const sourceNote = state.matchAiSource === 'gemini'
+    ? 'Strategy written by Gemini from the figures above.'
+    : 'Rule-based strategy (Gemini is not configured or could not be reached). Figures and matches are the same.';
+  return `
+    <div class="kpi-strip" style="margin:12px 0">
+      ${stat('Resources available', Number(r.units_available || 0).toLocaleString(), `${r.donation_lines || 0} verified donation lines`)}
+      ${stat('Open needs', Number(n.units_needed || 0).toLocaleString(), `${n.open_requests || 0} approved requests`)}
+      ${stat('Matched', Number(t.matched_units || 0).toLocaleString(), `${(plan.matches || []).length} proposed matches`)}
+      ${stat('Need covered', `${t.coverage_pct || 0}%`, `${Number(t.unmet_units || 0).toLocaleString()} units still unmet`)}
+    </div>
+    ${cats.length ? `
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Category</th><th>Available</th><th>Needed</th><th>Matched</th><th>Still unmet</th><th>Surplus stock</th></tr></thead>
+          <tbody>${cats.map((c) => `
+            <tr>
+              <td>${esc(c.label)}</td>
+              <td class="tabular">${c.available}</td>
+              <td class="tabular">${c.needed}</td>
+              <td class="tabular">${c.matched}</td>
+              <td class="tabular" style="color:${c.unmet > 0 ? 'var(--red)' : 'var(--green)'}">${c.unmet}</td>
+              <td class="tabular">${c.surplus}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : ''}
+    ${gaps.length ? `<p class="meta-line" style="margin:12px 0 4px"><strong>Unmet needs (ask donors for these):</strong></p>
+      <ul style="margin:0 0 8px 18px;font-size:0.88rem">${gaps.map((g) => `<li>${esc(g.category_label)} · ${esc(g.community_name)} · ${esc(g.urgency)} urgency · <strong class="tabular">${g.unmet}</strong> of ${g.needed} units unmet</li>`).join('')}</ul>` : ''}
+    ${surplus.length ? `<p class="meta-line" style="margin:8px 0 4px"><strong>Stock with no open need yet:</strong></p>
+      <ul style="margin:0 0 8px 18px;font-size:0.88rem">${surplus.map((x) => `<li>${esc(x.item_name || x.category_label)} (${esc(x.donation_reference)}) · <strong class="tabular">${x.left}</strong> ${esc(x.unit)} left</li>`).join('')}</ul>` : ''}
+    ${(r.awaiting_acceptance || n.awaiting_review) ? `<p class="meta-line" style="margin:8px 0">Waiting on you: ${r.awaiting_acceptance || 0} donation(s) to accept and ${n.awaiting_review || 0} request(s) to review. Approve them so the engine can match more.</p>` : ''}
+    ${state.matchAiAnswer ? `<div class="ai-answer-box" style="margin-top:10px">${esc(state.matchAiAnswer)}</div><div class="meta-line" style="margin-top:6px">${esc(sourceNote)}</div>` : ''}`;
 }
 
 function renderMatching() {
@@ -2554,10 +2772,10 @@ function renderMatching() {
           <div class="meta-line">Human-in-the-loop prioritisation · Authorised coordinators approve, modify, or reject every match</div>
         </div>
         <button type="button" id="ai-match-insight-btn" class="btn-teal" ${state.matchAiLoading ? 'disabled' : ''}>
-          ${state.matchAiLoading ? 'Asking Gemini AI…' : 'Ask Gemini AI for Match Strategy'}
+          ${state.matchAiLoading ? 'Gathering &amp; matching…' : 'Ask Gemini AI for Match Strategy'}
         </button>
       </div>
-      ${state.matchAiAnswer ? `<div class="ai-answer-box">${esc(state.matchAiAnswer)}</div>` : ''}
+      ${renderMatchPlanPanel()}
     </div>
     ${!recs.length ? `
       <div class="card"><p style="margin:0;color:var(--ink-muted)">No unmatched verified donations currently waiting for allocation. Register and verify a donation to generate matches.</p></div>
@@ -3159,7 +3377,7 @@ function renderAudit() {
         <div class="export-btn-row">
           <button type="button" class="btn-gold" id="btn-verify-audit-chain">Verify Audit Chain</button>
           <button type="button" class="btn-subtle" data-audit-export="csv">Export CSV</button>
-          <button type="button" class="btn-teal" data-audit-export="excel">Export Excel (.xlsx)</button>
+          <button type="button" class="btn-teal" data-audit-export="excel">Export Excel (.xls)</button>
           <button type="button" class="btn-subtle" data-audit-export="pdf">Export PDF (Watermarked)</button>
         </div>
       </div>
@@ -3245,7 +3463,7 @@ function startRealtimeAnalysisPolling() {
     }
     const mount = document.getElementById('overview-realtime-analysis-mount');
     if (mount) loadAndRenderRealtimeAnalysis(mount, true);
-  }, 15000);
+  }, 10000);
 }
 
 async function loadAndRenderRealtimeAnalysis(mountEl, silent = false) {
@@ -3264,6 +3482,28 @@ async function loadAndRenderRealtimeAnalysis(mountEl, silent = false) {
       || Number(a.registered_communities || 0) > 0
       || Number(a.total_distributions || 0) > 0
     );
+    const liveKpis = mountEl.querySelectorAll('.kpi-strip .kpi-value');
+    if (silent && active && liveKpis.length === 4) {
+      // Patch values in place: each number glides from what it showed to the new value.
+      const next = [
+        String(Number(a.pending_requests || 0)),
+        String(Number(a.fulfilled_requests || 0)),
+        String(Number(a.available_donation_units || 0)),
+        `${Number(a.coverage_pct ?? 0)}%`,
+      ];
+      liveKpis.forEach((node, i) => {
+        if ((node.textContent || '').trim() !== next[i] && node.__lmCount?.final !== next[i]) node.textContent = next[i];
+      });
+      const strongs = mountEl.querySelectorAll('.meta-line strong');
+      if (strongs[0]) strongs[0].textContent = a.top_urgent_category || 'None';
+      if (strongs[1]) strongs[1].textContent = a.highest_gap_community || 'None';
+      if (strongs[2] && (strongs[2].textContent || '').trim() !== String(Number(a.total_distributions || 0))) {
+        strongs[2].textContent = String(Number(a.total_distributions || 0));
+      }
+      const stamp = mountEl.querySelector('.card-header .meta-line');
+      if (stamp) stamp.textContent = `Auto-computed from live verified records · Updated ${String(a.generated_at || '').slice(11, 19) || 'now'} UTC`;
+      return;
+    }
     mountEl.innerHTML = `
       <div class="card">
         <div class="card-header">
@@ -3302,6 +3542,23 @@ async function loadAndRenderRealtimeAnalysis(mountEl, silent = false) {
 
 function bindViewActions(container) {
   window.SisonkeSupport?.bind(container);
+  const donationSearch = container.querySelector('#donations-filter-form');
+  donationSearch?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const formData = new FormData(donationSearch);
+    state.donationFilters = {
+      query: String(formData.get('donation_query') || '').trim(),
+      status: String(formData.get('donation_status') || '').toLowerCase(),
+    };
+    state.pages.donations = 1;
+    renderCurrentView();
+  });
+  donationSearch?.querySelector('[name="donation_status"]')?.addEventListener('change', () => donationSearch.requestSubmit());
+  container.querySelector('[data-donation-reset]')?.addEventListener('click', () => {
+    state.donationFilters = { query: '', status: '' };
+    state.pages.donations = 1;
+    renderCurrentView();
+  });
   container.querySelectorAll('[data-jump-view]').forEach((b) => {
     b.addEventListener('click', () => switchView(b.dataset.jumpView));
   });
@@ -3939,11 +4196,12 @@ function bindViewActions(container) {
     state.matchAiLoading = true;
     renderCurrentView();
     try {
-      const res = await api('/api/ai/assistant', {
-        method: 'POST',
-        body: JSON.stringify({ mode: 'match_insight' }),
-      });
+      const res = await api('/api/ai/match-strategy', { method: 'POST', body: '{}' });
       state.matchAiAnswer = res.answer;
+      state.matchPlan = res.plan || null;
+      state.matchAiSource = res.source || '';
+      await refreshDashboard(); // refresh the match cards below with the same plan
+      toast(`Matched ${res.plan?.totals?.matched_units ?? 0} units across ${(res.plan?.matches || []).length} proposed allocations. Review and approve below.`);
     } catch (err) {
       toast(err.message);
     } finally {
@@ -4136,6 +4394,7 @@ function openRegisterCommunityModal() {
 }
 
 function openAssistanceRequestModal() {
+  if (state.user?.role === 'platform_admin') return; // admins review requests, they never submit them
   const comms = state.data?.communities || [];
   const draft = window.SisonkeDrafts?.loadDraft?.('assistance_request');
   const dData = draft?.data || {};
@@ -4328,6 +4587,11 @@ function switchView(view) {
     return;
   }
   state.view = view;
+  // Each workspace page starts at its heading, even when the previous page was long.
+  window.scrollTo(0, 0);
+  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  const pageScroller = document.querySelector('.workspace-main, .main-content, #workspace-main');
+  if (pageScroller) pageScroller.scrollTop = 0;
   document.querySelectorAll('#sidebar-nav .nav-item, #ws-mobile-drawer .nav-item').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.view === view);
   });
@@ -4454,7 +4718,8 @@ function initPanAfricanGeoControls() {
           say(`Location saved (${lat}, ${lng}). You still type your area name yourself.`);
         },
         () => say('Location not shared. That is fine. Just type your area above.'),
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+        // Reuse a recent device fix and avoid blocking page interaction for a high-accuracy GPS lock.
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 }
       );
     };
     if (navigator.permissions?.query && !fromButton) {
@@ -4468,6 +4733,9 @@ function initPanAfricanGeoControls() {
   }
   window.SisonkeRequestGps = requestRegistrationGps;
   el('reg-use-gps-btn')?.addEventListener('click', () => requestRegistrationGps(true));
+
+  // Ask once on app use; the browser's remembered deny setting is respected above.
+  requestRegistrationGps(false);
 
   refreshCountryMeta();
   loadSettlementsCache();
@@ -4561,7 +4829,9 @@ document.addEventListener('DOMContentLoaded', () => {
     focusGoogleMapPoint,
   };
 
-  bootstrapApp()
+  // Show the sign-in screen straight away; any leftover session is closed in the background.
+  showAuthGate();
+  bootstrapApp({ fresh: true })
     .then(() => {
       window.SisonkeEnhancements?.onAuthStateChanged?.();
     })

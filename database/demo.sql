@@ -149,22 +149,30 @@ ON DUPLICATE KEY UPDATE `label` = VALUES(`label`);
 --    ALL passwords are: Machete@15
 -- ----------------------------------------------------------------------------
 
-INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role_slug`, `country_name`, `province_name`, `ward_name`, `township_name`, `phone`, `profile_details`, `popia_consent`, `status`) VALUES
-(1, 'Nomsa Khumalo', 'admin@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'platform_admin', 'South Africa', 'Gauteng', 'Johannesburg Central', NULL, '+27 11 402 8810', JSON_OBJECT('department', 'National Coordination & Oversight', 'ward', 'Johannesburg Central'), 1, 'active'),
-(2, 'Thandi Mokoena', 'thandi.member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'Gauteng', 'Soweto Ward 33', 'Soweto', '+27 82 415 2291', JSON_OBJECT('household_size', 5, 'ward', 'Soweto Ward 33', 'language', 'isiZulu'), 1, 'active'),
-(3, 'Sipho Ndlovu', 'sipho.member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'Western Cape', 'Khayelitsha Ward 94', 'Khayelitsha', '+27 73 619 4012', JSON_OBJECT('household_size', 4, 'ward', 'Khayelitsha Ward 94', 'language', 'isiXhosa'), 1, 'active'),
-(4, 'Lerato Molefe', 'lerato.member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'KwaZulu-Natal', 'Umlazi Ward 81', 'Umlazi', '+27 78 332 9084', JSON_OBJECT('household_size', 6, 'ward', 'Umlazi Ward 81', 'language', 'isiZulu'), 1, 'active'),
-(5, 'Ubuntu Care Foundation', 'donor.ubuntu@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'donor', 'South Africa', 'Gauteng', NULL, NULL, '+27 10 555 0194', JSON_OBJECT('donor_type', 'Corporate & Foundation Partner', 'focus', 'Food security and youth education'), 1, 'active'),
-(6, 'Machete Relief Trust', 'donor.machete@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'donor', 'South Africa', 'Western Cape', NULL, NULL, '+27 21 555 0418', JSON_OBJECT('donor_type', 'Community Trust', 'focus', 'Winter blankets, boys 13-20 mentorship kits, and school packs'), 1, 'active'),
-(7, 'Kagiso Sithole', 'kagiso.volunteer@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'volunteer', 'South Africa', 'Gauteng', NULL, 'Alexandra', '+27 72 884 3109', JSON_OBJECT('vehicle', '1-Ton Bakkie', 'radius_km', 35), 1, 'active'),
-(8, 'Zanele Dlamini', 'zanele.volunteer@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'volunteer', 'South Africa', 'Western Cape', NULL, 'Khayelitsha', '+27 84 912 7734', JSON_OBJECT('vehicle', 'Hatchback', 'radius_km', 25), 1, 'active'),
-(9, 'Bongani Zwane', 'member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'Eastern Cape', 'Mdantsane Ward 14', 'Mdantsane', '+27 71 224 5509', JSON_OBJECT('household_size', 3, 'ward', 'Mdantsane Ward 14'), 1, 'active'),
-(10, 'Palesa Mabena', 'donor@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'donor', 'South Africa', 'Gauteng', NULL, NULL, '+27 83 701 4420', JSON_OBJECT('donor_type', 'Individual Donor'), 1, 'active'),
-(11, 'Tshepo Radebe', 'volunteer@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'volunteer', 'South Africa', 'KwaZulu-Natal', NULL, 'Umlazi', '+27 79 448 6123', JSON_OBJECT('vehicle', 'Panel Van'), 1, 'active')
+INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role_slug`, `country_name`, `province_name`, `ward_name`, `township_name`, `phone`, `profile_details`, `popia_consent`, `verification_status`, `status`) VALUES
+(1, 'Nomsa Khumalo', 'admin@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'platform_admin', 'South Africa', 'Gauteng', 'Johannesburg Central', NULL, '+27 11 402 8810', JSON_OBJECT('department', 'National Coordination & Oversight', 'ward', 'Johannesburg Central'), 1, 'verified', 'active'),
+(2, 'Thandi Mokoena', 'thandi.member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'Gauteng', 'Soweto Ward 33', 'Soweto', '+27 82 415 2291', JSON_OBJECT('household_size', 5, 'ward', 'Soweto Ward 33', 'language', 'isiZulu'), 1, 'verified', 'active'),
+(3, 'Sipho Ndlovu', 'sipho.member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'Western Cape', 'Khayelitsha Ward 94', 'Khayelitsha', '+27 73 619 4012', JSON_OBJECT('household_size', 4, 'ward', 'Khayelitsha Ward 94', 'language', 'isiXhosa'), 1, 'verified', 'active'),
+(4, 'Lerato Molefe', 'lerato.member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'KwaZulu-Natal', 'Umlazi Ward 81', 'Umlazi', '+27 78 332 9084', JSON_OBJECT('household_size', 6, 'ward', 'Umlazi Ward 81', 'language', 'isiZulu'), 1, 'verified', 'active'),
+(5, 'Ubuntu Care Foundation', 'donor.ubuntu@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'donor', 'South Africa', 'Gauteng', NULL, NULL, '+27 10 555 0194', JSON_OBJECT('donor_type', 'Corporate & Foundation Partner', 'focus', 'Food security and youth education'), 1, 'verified', 'active'),
+(6, 'Machete Relief Trust', 'donor.machete@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'donor', 'South Africa', 'Western Cape', NULL, NULL, '+27 21 555 0418', JSON_OBJECT('donor_type', 'Community Trust', 'focus', 'Winter blankets, boys 13-20 mentorship kits, and school packs'), 1, 'verified', 'active'),
+(7, 'Kagiso Sithole', 'kagiso.volunteer@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'volunteer', 'South Africa', 'Gauteng', NULL, 'Alexandra', '+27 72 884 3109', JSON_OBJECT('vehicle', '1-Ton Bakkie', 'radius_km', 35), 1, 'verified', 'active'),
+(8, 'Zanele Dlamini', 'zanele.volunteer@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'volunteer', 'South Africa', 'Western Cape', NULL, 'Khayelitsha', '+27 84 912 7734', JSON_OBJECT('vehicle', 'Hatchback', 'radius_km', 25), 1, 'verified', 'active'),
+(9, 'Bongani Zwane', 'member@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'community_member', 'South Africa', 'Eastern Cape', 'Mdantsane Ward 14', 'Mdantsane', '+27 71 224 5509', JSON_OBJECT('household_size', 3, 'ward', 'Mdantsane Ward 14'), 1, 'verified', 'active'),
+(10, 'Palesa Mabena', 'donor@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'donor', 'South Africa', 'Gauteng', NULL, NULL, '+27 83 701 4420', JSON_OBJECT('donor_type', 'Individual Donor'), 1, 'verified', 'active'),
+(11, 'Tshepo Radebe', 'volunteer@sisonke.test', '$2y$10$uQ/IbiW0WTGBg5.2maNeTu49IrP3ubT6OuoqSzsm9AfKxRJ4OdOLC', 'volunteer', 'South Africa', 'KwaZulu-Natal', NULL, 'Umlazi', '+27 79 448 6123', JSON_OBJECT('vehicle', 'Panel Van'), 1, 'verified', 'active')
 ON DUPLICATE KEY UPDATE
   `password_hash` = VALUES(`password_hash`),
   `role_slug` = VALUES(`role_slug`),
+  `verification_status` = 'verified',
   `status` = 'active';
+
+INSERT INTO `households` (`system_uid`, `head_user_id`, `country_name`, `province_region`, `district_name`, `community_name`, `household_size`, `adults_count`, `children_count`, `dependants_count`, `support_needs`, `needs_food_assistance`, `has_unemployed_members`, `has_students`) VALUES
+('SNK-HH-000002', 2, 'South Africa', 'Gauteng', 'City of Johannesburg', 'Soweto Ward 33', 5, 2, 3, 3, 'food', 1, 0, 1),
+('SNK-HH-000003', 3, 'South Africa', 'Western Cape', 'City of Cape Town', 'Khayelitsha Ward 94', 4, 2, 2, 2, 'clothing', 0, 1, 1),
+('SNK-HH-000004', 4, 'South Africa', 'KwaZulu-Natal', 'eThekwini', 'Umlazi Ward 81', 6, 2, 4, 4, 'prefer_not_to_say', NULL, 0, 1),
+('SNK-HH-000009', 9, 'South Africa', 'Eastern Cape', 'Buffalo City', 'Mdantsane Ward 14', 3, 2, 1, 1, 'other', 0, 0, 1)
+ON DUPLICATE KEY UPDATE `support_needs` = VALUES(`support_needs`), `needs_food_assistance` = VALUES(`needs_food_assistance`), `household_size` = VALUES(`household_size`);
 
 -- ----------------------------------------------------------------------------
 -- 3. User Profiles & Biographies
@@ -229,7 +237,8 @@ INSERT INTO `assistance_requests` (`id`, `reference_number`, `community_id`, `us
 (3, 'REQ-2026-1003', 3, 2, 1, 'Elderly Nutrition & Warm Blankets — Alexandra Ward 75', 'food', 'Alexandra Ward 75', 'Gauteng', 'critical', 120, 120, 120, 40, 0, 'Senior pensioners waiting for delayed stipends need immediate food parcels and thick thermal blankets.', 1, 'APPROVED_OPEN_FOR_SUPPORT'),
 (4, 'REQ-2026-1004', 4, 4, 4, 'School Dignity & Hygiene Packs for Umlazi Learners', 'hygiene', 'Umlazi Ward 81', 'KwaZulu-Natal', 'high', 95, 150, 150, 150, 150, 'Monthly sanitary towels, soap, toothpaste, and facecloth kits distributed across 3 Umlazi high schools.', 0, 'FULFILLED'),
 (5, 'REQ-2026-1005', 6, 9, 3, 'Grade 10–12 Exam Stationery & Scientific Calculators', 'school_supplies', 'Mdantsane Ward 14', 'Eastern Cape', 'medium', 50, 60, 60, 0, 0, 'Matric preparation study group requesting scientific calculators, exam pads, and geometry sets.', 0, 'PENDING_ADMIN_REVIEW'),
-(6, 'REQ-2026-1006', 5, 2, 5, 'Solar Study Lamps for Load-Shedding Homework', 'household', 'Mamelodi Ward 18', 'Gauteng', 'medium', 40, 40, 40, 40, 40, 'Rechargeable solar desk lamps delivered to Grade 11 and 12 learners without reliable evening lighting.', 0, 'DELIVERED')
+(6, 'REQ-2026-1006', 5, 2, 5, 'Solar Study Lamps for Load-Shedding Homework', 'household', 'Mamelodi Ward 18', 'Gauteng', 'medium', 40, 40, 40, 40, 40, 'Rechargeable solar desk lamps delivered to Grade 11 and 12 learners without reliable evening lighting.', 0, 'DELIVERED'),
+(7, 'REQ-2026-1007', 6, 9, 1, 'Food Parcels for Mdantsane Ward 14', 'food', 'Mdantsane Ward 14', 'Eastern Cape', 'high', 24, 30, 30, 30, 30, 'Verified food parcel distribution for households in Mdantsane Ward 14.', 0, 'FULFILLED')
 ON DUPLICATE KEY UPDATE `status` = VALUES(`status`), `pledged_quantity` = VALUES(`pledged_quantity`);
 
 INSERT INTO `request_reviews` (`id`, `request_id`, `admin_user_id`, `approval_stage`, `decision`, `previous_status`, `new_status`, `notes`) VALUES
@@ -278,7 +287,8 @@ INSERT INTO `donation_pledges` (`id`, `reference_number`, `donor_user_id`, `camp
 (1, 'PLG-2026-A101', 5, 2, 'physical_goods', '75 Family Food Parcels (Maize, Rice, Beans, Oil)', 75, NULL, 'ZAR', 'Drop-off at Soweto Meadowlands Hub', 'Batch 1 of 50 already delivered; 25 scheduled Friday.', 'in_transit'),
 (2, 'PLG-2026-B202', 6, 1, 'physical_goods', '80 Boys 13-20 Winter Jackets & School Shoes', 80, NULL, 'ZAR', 'Volunteer Pickup (Cape Town)', 'Matched to Khayelitsha Site C Youth Hub.', 'in_transit'),
 (3, 'PLG-2026-C303', 5, 3, 'monetary', 'Elderly Thermal Blankets & Groceries Sponsorship', 40, 18000.00, 'ZAR', 'Verified Partner Procurement', 'Allocated for Alexandra Ward 75 seniors.', 'confirmed'),
-(4, 'PLG-2026-D404', 10, 4, 'physical_goods', '150 Hygiene Dignity Packs', 150, NULL, 'ZAR', 'Delivered to Umlazi V-Section', 'Confirmed distributed to learners.', 'distributed')
+(4, 'PLG-2026-D404', 10, 4, 'physical_goods', '150 Hygiene Dignity Packs', 150, NULL, 'ZAR', 'Delivered to Umlazi V-Section', 'Confirmed distributed to learners.', 'distributed'),
+(5, 'PLG-2026-E505', 10, 5, 'physical_goods', 'Matric Exam Stationery & Calculator Kits', 5, NULL, 'ZAR', 'Drop-off at Buffalo City partner hub', 'Awaiting administrator review.', 'pending_admin')
 ON DUPLICATE KEY UPDATE `status` = VALUES(`status`);
 
 INSERT INTO `saved_searches` (`id`, `user_id`, `label`, `query_text`, `filters_json`) VALUES
@@ -295,13 +305,37 @@ ON DUPLICATE KEY UPDATE `campaign_id` = VALUES(`campaign_id`);
 -- ----------------------------------------------------------------------------
 
 INSERT INTO `delivery_confirmations` (`id`, `reference_number`, `request_id`, `pledge_id`, `community_id`, `ward_name`, `category`, `volunteer_user_id`, `quantity_dispatched`, `quantity_delivered`, `households_reached`, `pledged_at`, `collected_at`, `delivered_at`, `turnaround_hours`, `status`, `volunteer_notes`, `member_confirmed`, `thank_you_message`) VALUES
-(1, 'DEL-2026-001', 1, 1, 1, 'Soweto Ward 33', 'food', 7, 50, 50, 50, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY) + INTERVAL 14 HOUR, 14.50, 'COMPLETED', 'All 50 maize and protein parcels handed to Orlando East households.', 1, 'Thank you! All 50 families received their parcels before weekend.'),
-(2, 'DEL-2026-002', 2, 2, 2, 'Khayelitsha Ward 94', 'clothing', 8, 40, 40, 38, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY) + INTERVAL 18 HOUR, 18.25, 'DELIVERED', 'First 40 boys winter jackets & school shoes delivered to Site C Hall.', 1, 'The boys are warm and ready for winter classes!'),
-(3, 'DEL-2026-003', 4, 4, 4, 'Umlazi Ward 81', 'hygiene', 11, 150, 150, 142, DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY) + INTERVAL 11 HOUR, 11.00, 'COMPLETED', '150 dignity packs signed off by 3 school principals in Umlazi V-Section.', 1, 'Grateful for the rapid delivery across all three schools.'),
-(4, 'DEL-2026-004', 6, NULL, 5, 'Mamelodi Ward 18', 'household', 7, 40, 40, 40, DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 9 DAY), DATE_SUB(NOW(), INTERVAL 9 DAY) + INTERVAL 16 HOUR, 16.00, 'COMPLETED', '40 solar study lamps tested and handed to matric learners.', 1, 'Learners can now revise safely during evening outages.'),
-(5, 'DEL-2026-005', 3, 3, 3, 'Alexandra Ward 75', 'food', 7, 45, 42, 42, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY) + INTERVAL 9 HOUR, 9.50, 'VERIFIED', '42 urgent elderly food hampers delivered; 3 rescheduled for morning drop.', 1, 'Siyabonga kakhulu for prioritizing our elders.'),
-(6, 'DEL-2026-006', NULL, NULL, 6, 'Mdantsane Ward 14', 'school_supplies', 11, 35, 35, 32, DATE_SUB(NOW(), INTERVAL 12 DAY), DATE_SUB(NOW(), INTERVAL 11 DAY), DATE_SUB(NOW(), INTERVAL 10 DAY), 26.40, 'COMPLETED', 'Stationery packs and study guides delivered to NU6 Community Hall.', 1, 'Appreciated by our matric study group.')
-ON DUPLICATE KEY UPDATE `quantity_delivered` = VALUES(`quantity_delivered`), `turnaround_hours` = VALUES(`turnaround_hours`);
+(1, 'DEL-2026-001', 1, 1, 1, 'Soweto Ward 33', 'food', 7, 50, 50, 50, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY) + INTERVAL 14 HOUR, 14.50, 'CONFIRMED', 'All 50 maize and protein parcels handed to Orlando East households.', 1, 'Thank you! All 50 families received their parcels before weekend.'),
+(2, 'DEL-2026-002', 2, 2, 2, 'Khayelitsha Ward 94', 'clothing', 8, 40, 40, 38, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY) + INTERVAL 18 HOUR, 18.25, 'AWAITING_BENEFICIARY_CONFIRMATION', 'First 40 boys winter jackets & school shoes delivered to Site C Hall.', 0, NULL),
+(3, 'DEL-2026-003', 4, 4, 4, 'Umlazi Ward 81', 'hygiene', 11, 150, 150, 142, DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY) + INTERVAL 11 HOUR, 11.00, 'DISPUTED', 'Delivery reported; beneficiary reports non-receipt. Original delivery details retained.', 0, NULL),
+(4, 'DEL-2026-004', 6, NULL, 5, 'Mamelodi Ward 18', 'household', 7, 40, 40, 40, DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 9 DAY), DATE_SUB(NOW(), INTERVAL 9 DAY) + INTERVAL 16 HOUR, 16.00, 'CONFIRMED', '40 solar study lamps tested and handed to matric learners.', 1, 'Learners can now revise safely during evening outages.'),
+(5, 'DEL-2026-005', 3, 3, 3, 'Alexandra Ward 75', 'food', 7, 45, 42, 42, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY) + INTERVAL 9 HOUR, 9.50, 'PARTIALLY_RECEIVED', '42 urgent elderly food hampers delivered; 3 not received.', 1, 'Thank you for the 42 received; following up on 3 missing.'),
+(6, 'DEL-2026-006', NULL, NULL, 6, 'Mdantsane Ward 14', 'school_supplies', 11, 35, 35, 32, DATE_SUB(NOW(), INTERVAL 12 DAY), DATE_SUB(NOW(), INTERVAL 11 DAY), DATE_SUB(NOW(), INTERVAL 10 DAY), 26.40, 'DELIVERED', 'Stationery packs and study guides delivered to NU6 Community Hall.', 0, NULL),
+(7, 'DEL-2026-007', 1, 1, 1, 'Soweto Ward 33', 'food', 7, 38, 38, 38, DATE_SUB(NOW(), INTERVAL 1 MONTH), DATE_SUB(NOW(), INTERVAL 1 MONTH), DATE_SUB(NOW(), INTERVAL 1 MONTH), 18.00, 'CONFIRMED', 'Historical beneficiary-confirmed food parcel distribution.', 1, 'Thank you for the food parcels.'),
+(8, 'DEL-2026-008', 3, 3, 3, 'Alexandra Ward 75', 'food', 7, 31, 31, 31, DATE_SUB(NOW(), INTERVAL 2 MONTH), DATE_SUB(NOW(), INTERVAL 2 MONTH), DATE_SUB(NOW(), INTERVAL 2 MONTH), 21.00, 'CONFIRMED', 'Historical beneficiary-confirmed food parcel distribution.', 1, 'Thank you for supporting elders.'),
+(9, 'DEL-2026-009', 1, 1, 1, 'Soweto Ward 33', 'food', 7, 42, 42, 42, DATE_SUB(NOW(), INTERVAL 3 MONTH), DATE_SUB(NOW(), INTERVAL 3 MONTH), DATE_SUB(NOW(), INTERVAL 3 MONTH), 16.00, 'CONFIRMED', 'Historical beneficiary-confirmed food parcel distribution.', 1, 'All parcels received.'),
+(10, 'DEL-2026-010', 3, 3, 3, 'Alexandra Ward 75', 'food', 7, 26, 26, 26, DATE_SUB(NOW(), INTERVAL 4 MONTH), DATE_SUB(NOW(), INTERVAL 4 MONTH), DATE_SUB(NOW(), INTERVAL 4 MONTH), 24.00, 'CONFIRMED', 'Historical beneficiary-confirmed food parcel distribution.', 1, 'All parcels received.'),
+(11, 'DEL-2026-011', 1, 1, 1, 'Soweto Ward 33', 'food', 7, 35, 35, 35, DATE_SUB(NOW(), INTERVAL 5 MONTH), DATE_SUB(NOW(), INTERVAL 5 MONTH), DATE_SUB(NOW(), INTERVAL 5 MONTH), 19.00, 'CONFIRMED', 'Historical beneficiary-confirmed food parcel distribution.', 1, 'All parcels received.'),
+(12, 'DEL-2026-012', 3, 3, 3, 'Alexandra Ward 75', 'food', 7, 29, 29, 29, DATE_SUB(NOW(), INTERVAL 6 MONTH), DATE_SUB(NOW(), INTERVAL 6 MONTH), DATE_SUB(NOW(), INTERVAL 6 MONTH), 22.00, 'CONFIRMED', 'Historical beneficiary-confirmed food parcel distribution.', 1, 'All parcels received.'),
+(13, 'DEL-2026-013', 7, NULL, 6, 'Mdantsane Ward 14', 'food', 11, 30, 30, 24, DATE_SUB(NOW(), INTERVAL 7 MONTH), DATE_SUB(NOW(), INTERVAL 7 MONTH), DATE_SUB(NOW(), INTERVAL 7 MONTH), 23.00, 'CONFIRMED', 'Food parcels verified as received in Mdantsane.', 1, 'All parcels received.')
+ON DUPLICATE KEY UPDATE `quantity_delivered` = VALUES(`quantity_delivered`), `turnaround_hours` = VALUES(`turnaround_hours`), `status` = VALUES(`status`), `member_confirmed` = VALUES(`member_confirmed`), `thank_you_message` = VALUES(`thank_you_message`);
+
+INSERT INTO `beneficiary_delivery_confirmations` (`delivery_id`, `request_id`, `beneficiary_user_id`, `response`, `expected_quantity`, `actual_quantity_received`, `feedback`) VALUES
+(1, 1, 2, 'YES', 50, 50, 'All parcels received in good condition.'),
+(5, 3, 2, 'PARTIALLY', 45, 42, 'Three hampers did not arrive; please follow up.'),
+(4, 6, 2, 'YES', 40, 40, 'All study lamps were received.'),
+(3, 4, 4, 'NO', 150, 0, 'The reported delivery did not reach our school.'),
+(7, 1, 2, 'YES', 38, 38, 'All food parcels received.'),
+(8, 3, 2, 'YES', 31, 31, 'All food parcels received.'),
+(9, 1, 2, 'YES', 42, 42, 'All food parcels received.'),
+(10, 3, 2, 'YES', 26, 26, 'All food parcels received.'),
+(11, 1, 2, 'YES', 35, 35, 'All food parcels received.'),
+(12, 3, 2, 'YES', 29, 29, 'All food parcels received.'),
+(13, 7, 9, 'YES', 30, 30, 'All food parcels received.')
+ON DUPLICATE KEY UPDATE `response` = VALUES(`response`), `actual_quantity_received` = VALUES(`actual_quantity_received`);
+
+INSERT INTO `delivery_investigations` (`delivery_id`, `opened_by_user_id`, `reason`, `status`) VALUES
+(3, 1, 'Beneficiary reported that the delivery was not received.', 'OPEN');
 
 -- ----------------------------------------------------------------------------
 -- 8. Volunteers, Skills, Availability, Assignments & Opportunities
@@ -383,13 +417,13 @@ INSERT INTO `notifications` (`id`, `user_id`, `title`, `message`, `type`, `is_re
 ON DUPLICATE KEY UPDATE `message` = VALUES(`message`);
 
 INSERT INTO `audit_logs` (`id`, `actor_user_id`, `action`, `details`, `ip_address`) VALUES
-(1, 1, 'SEED_INITIALIZED', 'Loaded XAMPP test dataset for sisonke_community_network across all 4 roles.', '127.0.0.1'),
+(1, 1, 'SEED_INITIALIZED', 'Loaded InfinityFree-ready demo dataset for sisonke_community_network across all 4 roles.', '127.0.0.1'),
 (2, 1, 'REQUEST_STAGE1_APPROVED', 'Approved REQ-2026-1001 (Soweto Ward 33) and REQ-2026-1002 (Khayelitsha Ward 94).', '127.0.0.1'),
 (3, 7, 'DELIVERY_CONFIRMED', 'Confirmed DEL-2026-001 (50 parcels, 50 households reached, 14.5h turnaround).', '127.0.0.1')
 ON DUPLICATE KEY UPDATE `details` = VALUES(`details`);
 
 INSERT INTO `user_activity_logs` (`id`, `user_id`, `action`, `metadata_json`, `ip_address`) VALUES
-(1, 1, 'admin_dashboard_boot', JSON_OBJECT('details', 'XAMPP test seed data ready for Donation Distribution D3 dashboard'), '127.0.0.1'),
+(1, 1, 'admin_dashboard_boot', JSON_OBJECT('details', 'Demo seed data ready for Donation Distribution D3 dashboard'), '127.0.0.1'),
 (2, 6, 'saved_donor_search', JSON_OBJECT('details', 'Saved search: boys age 13-20 clothing and study packs'), '127.0.0.1')
 ON DUPLICATE KEY UPDATE `action` = VALUES(`action`);
 

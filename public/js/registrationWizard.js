@@ -707,7 +707,7 @@
         children_count: Number(el('reg-hh-children')?.value || childrenList.length || 0),
         unemployed_members: Number(el('reg-hh-unemployed')?.value || 0),
         students_in_household: Number(el('reg-hh-students')?.value || 0),
-        needs_food_assistance: el('reg-hh-food-need')?.value || 'skip',
+        support_needs: el('reg-hh-food-need')?.value || 'prefer_not_to_say',
       };
     }
 

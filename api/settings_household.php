@@ -151,6 +151,13 @@ function api_handle_settings_household(string $method, string $path, array $body
             if (isset($body['householdSize'])) {
                 $db['households'][$k]['householdSize'] = max(1, (int) $body['householdSize']);
             }
+            if (isset($body['support_needs'])) {
+                $supportNeed = strtolower(trim((string) $body['support_needs']));
+                if (in_array($supportNeed, ['food', 'clothing', 'other', 'prefer_not_to_say'], true)) {
+                    $db['households'][$k]['supportNeeds'] = $supportNeed;
+                    $db['households'][$k]['needs_food_assistance'] = $supportNeed === 'food' ? true : ($supportNeed === 'prefer_not_to_say' ? null : false);
+                }
+            }
             return $db['households'][$k];
         });
         json_response(['ok' => true, 'household' => $hh]);

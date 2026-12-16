@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Sisonke Community Network — Core Application Bootstrap & URL Resolution
- * Auto-detects mount base cleanly across XAMPP subfolders (/Sisonke-Community-Network),
+ * Auto-detects mount base cleanly on a hosted domain or subfolder,
  * root Apache vhosts, and PHP CLI built-in server.
  */
 

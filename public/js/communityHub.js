@@ -779,7 +779,7 @@
     const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
     const notes = [];
     if (!window.isSecureContext && !isLocal) {
-      notes.push('<p style="margin:0 0 10px;padding:10px;border-radius:10px;background:#fef3c7;color:#92400e;"><strong>Tip:</strong> Browsers only allow app downloads over trusted <strong>HTTPS</strong> or <strong>http://localhost</strong>. Switch to <code>https://</code> (or <code>http://localhost</code> in XAMPP) and refresh.</p>');
+      notes.push('<p style="margin:0 0 10px;padding:10px;border-radius:10px;background:#fef3c7;color:#92400e;"><strong>Tip:</strong> Browsers only allow app downloads over a trusted <strong>HTTPS</strong> connection.</p>');
     }
     if (inIframe) {
       const fullUrl = esc(window.location.href);
@@ -1075,11 +1075,6 @@
           <strong>${esc(t('findScheme'))}</strong>
           <span>${esc(t('findSchemeSub'))}</span>
         </button>
-        <button type="button" class="task-tile" data-hub-go="eligibility">
-          <span class="task-tile-icon" aria-hidden="true">?</span>
-          <strong>${esc(t('amIEligible'))}</strong>
-          <span>${esc(t('amIEligibleSub'))}</span>
-        </button>
         <button type="button" class="task-tile" data-hub-go="assistance">
           <span class="task-tile-icon" aria-hidden="true">+</span>
           <strong>${esc(t('requestHelp'))}</strong>
@@ -1268,7 +1263,6 @@
             <p class="muted" style="margin:0;font-size:0.85rem">Official SASSA grants, NSFAS bursaries, YES &amp; SETA learnerships, NYDA/SEDA business grants, school feeding, and municipal free basic services. Save items for offline access.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn-gold" id="schemes-go-elig">Am I Eligible? Checker</button>
             ${isAdmin ? '<button type="button" class="btn-secondary" id="schemes-toggle-add">+ Add Verified Scheme</button>' : ''}
           </div>
         </div>
@@ -1398,10 +1392,6 @@
 
     const root = document.getElementById('schemes-view-root');
     root.addEventListener('click', async (e) => {
-      if (e.target.closest('#schemes-go-elig')) {
-        c.switchView('eligibility');
-        return;
-      }
       if (e.target.closest('#schemes-toggle-add')) {
         const f = document.getElementById('admin-add-scheme-form');
         if (f) f.hidden = !f.hidden;
@@ -1807,7 +1797,6 @@
   // ---------------------------------------------------------------------------
   function renderView(view, container) {
     if (view === 'schemes') return renderSchemesView(container);
-    if (view === 'eligibility') return renderEligibilityView(container);
     if (view === 'appeals') return renderAppealsView(container);
     if (view === 'impact_stories') return renderImpactStoriesView(container);
   }

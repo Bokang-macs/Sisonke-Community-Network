@@ -11,11 +11,38 @@ function api_handle_workflow_admin(string $method, string $path, array $body): b
         $user = sisonke_require_api_user();
         $uid = (int) $user['id'];
         $isAdmin = sisonke_is_admin($user);
-        json_response(['ok' => true, 'requests' => array_map(static fn (array $r): array => api_format_request($r, $uid, $isAdmin), SisonkeStore::read()['requests'] ?? [])]);
+        $role = normalize_role_slug((string) ($user['role'] ?? 'community_member'));
+        $statuses = array_filter(array_map('trim', explode(',', (string) ($_GET['status'] ?? ''))));
+        $db = SisonkeStore::read();
+        $rows = array_values(array_filter($db['requests'] ?? [], static function (array $r) use ($uid, $isAdmin, $role, $statuses): bool {
+            if ($isAdmin) return $statuses === [] || in_array((string) ($r['status'] ?? ''), $statuses, true);
+            if ((int) ($r['userId'] ?? 0) === $uid) return $statuses === [] || in_array((string) ($r['status'] ?? ''), $statuses, true);
+            if (!in_array($role, ['donor', 'volunteer'], true) || empty($r['verified'])) return false;
+            if (!in_array(strtoupper((string) ($r['status'] ?? '')), ['APPROVED_OPEN_FOR_SUPPORT', 'APPROVED', 'PARTIALLY_PLEDGED', 'ALLOCATED', 'IN_TRANSIT', 'AWAITING_CONFIRMATION'], true)) return false;
+            return $statuses === [] || in_array((string) ($r['status'] ?? ''), $statuses, true);
+        }));
+        $formatted = array_map(static function (array $r) use ($uid, $isAdmin, $db): array {
+            $dto = api_format_request($r, $uid, $isAdmin);
+            $own = $isAdmin || (int) ($r['userId'] ?? 0) === $uid;
+            $delivery = null;
+            foreach (($db['deliveries'] ?? []) as $candidate) {
+                if ((int) ($candidate['requestId'] ?? 0) !== (int) ($r['id'] ?? 0)) continue;
+                if ($delivery === null || (($candidate['confirmationStatus'] ?? 'PENDING') === 'PENDING')) $delivery = $candidate;
+                if (($candidate['confirmationStatus'] ?? '') === 'PENDING') break;
+            }
+            $dto['created_by_id'] = $own ? (int) ($r['userId'] ?? 0) : null;
+            $dto['delivered_quantity'] = $own && $delivery ? (int) ($delivery['delivered'] ?? $delivery['dispatched'] ?? 0) : 0;
+            $dto['member_receipt_confirmed'] = $own && $delivery ? (($delivery['confirmationStatus'] ?? 'PENDING') !== 'PENDING') : false;
+            return $dto;
+        }, $rows);
+        json_response(['ok' => true, 'requests' => $formatted]);
     }
 
     if ($method === 'POST' && $path === '/workflow/requests') {
         $user = sisonke_require_api_user();
+        if (sisonke_is_admin($user)) {
+            json_response(['ok' => false, 'error' => 'Administrators review and approve assistance requests; they cannot submit them.'], 403);
+        }
         $cat = normalize_category_slug((string) ($body['category'] ?? 'food'));
         $qty = max(1, (int) ($body['target_quantity'] ?? ($body['quantity'] ?? 20)));
         $created = SisonkeStore::update(static function (array &$db) use ($user, $body, $cat, $qty): array {
@@ -63,7 +90,7 @@ function api_handle_workflow_admin(string $method, string $path, array $body): b
         if ($act === 'review') {
             sisonke_require_admin();
         }
-        $res = SisonkeStore::update(static function (array &$db) use ($reqId, $act, $uid, $isAdmin, $body): array {
+        $res = SisonkeStore::update(static function (array &$db) use ($reqId, $act, $uid, $isAdmin, $body, $user): array {
             foreach ($db['requests'] as &$r) {
                 if ((int) ($r['id'] ?? 0) !== $reqId) {
                     continue;
@@ -85,11 +112,34 @@ function api_handle_workflow_admin(string $method, string $path, array $body): b
                     return ['request' => $r];
                 }
                 if ($act === 'confirm-receipt') {
-                    if ((int) ($r['userId'] ?? 0) !== $uid && !$isAdmin) {
+                    if ((int) ($r['userId'] ?? 0) !== $uid) {
                         return ['error' => 'Not found.', 'code' => 404];
                     }
-                    $r['status'] = 'FULFILLED';
-                    $r['fulfilledQuantity'] = (int) ($body['quantity_received'] ?? $r['targetQuantity']);
+                    $deliveryIndex = null;
+                    foreach (($db['deliveries'] ?? []) as $deliveryId => $delivery) {
+                        if ((int) ($delivery['requestId'] ?? 0) === $reqId && ($delivery['confirmationStatus'] ?? '') === 'PENDING') { $deliveryIndex = $deliveryId; break; }
+                    }
+                    if ($deliveryIndex === null) return ['error' => 'There is no unconfirmed delivery for this request.', 'code' => 409];
+                    $outcome = strtolower((string) ($body['outcome'] ?? 'all'));
+                    if (!in_array($outcome, ['all', 'some', 'nothing'], true)) return ['error' => 'Choose all, some, or nothing received.', 'code' => 400];
+                    $delivery = &$db['deliveries'][$deliveryIndex];
+                    $expected = max(1, (int) ($delivery['expectedQuantity'] ?? $delivery['dispatched'] ?? $delivery['delivered'] ?? 1));
+                    $received = max(0, (int) ($body['quantity_received'] ?? 0));
+                    if ($outcome === 'some' && ($received < 1 || $received >= $expected)) return ['error' => 'Enter a partial quantity below the expected quantity.', 'code' => 400];
+                    $r['receiptConfirmedAt'] = now_iso();
+                    $r['fulfilledQuantity'] = $outcome === 'all' ? $expected : ($outcome === 'some' ? $received : 0);
+                    $r['status'] = $outcome === 'all' ? 'CONFIRMED' : ($outcome === 'some' ? 'PARTIALLY_RECEIVED' : 'DISPUTED');
+                    $r['receiptNote'] = sisonke_clean_text($body['thank_you_message'] ?? $body['discrepancy_note'] ?? 'Beneficiary receipt confirmation recorded.', 500);
+                    $delivery['confirmationStatus'] = $outcome === 'all' ? 'YES' : ($outcome === 'some' ? 'PARTIALLY' : 'NO');
+                    $delivery['confirmedBy'] = $uid;
+                    $delivery['confirmedAt'] = $r['receiptConfirmedAt'];
+                    $delivery['expectedQuantity'] = $expected;
+                    $delivery['actualQuantityReceived'] = $r['fulfilledQuantity'];
+                    $delivery['feedback'] = $r['receiptNote'];
+                    $delivery['memberConfirmed'] = $outcome === 'all';
+                    $delivery['status'] = $r['status'];
+                    if ($outcome !== 'all') NotificationService::notifyAdmins($db, 'Receipt discrepancy ' . ($r['reference'] ?? $reqId), $r['receiptNote'], 'warning');
+                    sisonke_append_audit($db, ['id' => $uid, 'role' => $user['role'] ?? 'community_member', 'fullName' => $user['fullName'] ?? 'Community Member'], 'BENEFICIARY_DELIVERY_CONFIRMATION', 'request', $reqId, strtoupper($outcome) . ' receipt recorded');
                     return ['request' => $r];
                 }
                 return ['error' => 'Unsupported action.', 'code' => 400];
@@ -178,45 +228,138 @@ function api_handle_workflow_admin(string $method, string $path, array $body): b
     if ($method === 'GET' && $path === '/admin/distribution-metrics') {
         sisonke_require_admin();
         $db = SisonkeStore::read();
+        $categoryFilter = normalize_category_slug((string) ($_GET['category'] ?? ''));
+        $provinceFilter = trim((string) ($_GET['province'] ?? ''));
+        $allRequests = array_values(array_filter($db['requests'] ?? [], 'is_array'));
+        $requestById = [];
         $wardAgg = [];
-        $byCategory = [];
-        $totalDelivered = 0;
-        $totalHH = 0;
-        $turnSum = 0.0;
-        $deliveries = $db['deliveries'] ?? [];
-        foreach ($deliveries as $d) {
-            $ward = (string) ($d['ward'] ?? 'Other');
-            if (!isset($wardAgg[$ward])) {
-                $wardAgg[$ward] = ['ward' => $ward, 'delivered' => 0, 'households' => 0, 'turnaroundHours' => 0.0, 'count' => 0];
+        $categories = [];
+        $provinces = [];
+        $pendingStage1 = 0;
+        $workflowRequests = [];
+        $ensureWard = static function (string $ward, string $province) use (&$wardAgg): void {
+            if (!isset($wardAgg[$ward])) $wardAgg[$ward] = [
+                'ward_name' => $ward, 'province' => $province, 'requested' => 0, 'pledged' => 0,
+                'delivered' => 0, 'households' => 0, 'deliveries_count' => 0,
+                'turnaround_sum' => 0.0, 'min_hours' => null, 'max_hours' => 0.0,
+            ];
+        };
+        foreach ($allRequests as $request) {
+            $requestById[(int) ($request['id'] ?? 0)] = $request;
+            $category = normalize_category_slug((string) ($request['category'] ?? 'food'));
+            $province = (string) ($request['province'] ?? '');
+            $ward = (string) ($request['ward'] ?? 'Other Ward');
+            $categories[$category] = true;
+            if ($province !== '') $provinces[$province] = true;
+            $status = strtoupper((string) ($request['status'] ?? 'PENDING_ADMIN_REVIEW'));
+            if (in_array($status, ['PENDING_ADMIN_REVIEW', 'UNDER_REVIEW', 'SUBMITTED', 'MORE_INFORMATION_REQUIRED'], true)) $pendingStage1++;
+            if (($categoryFilter === '' || $categoryFilter === $category) && ($provinceFilter === '' || stripos($province, $provinceFilter) !== false)) {
+                $ensureWard($ward, $province);
+                $target = max(0, (int) ($request['targetQuantity'] ?? ($request['quantityRequested'] ?? 0)));
+                $wardAgg[$ward]['requested'] += $target;
+                $wardAgg[$ward]['pledged'] += max(0, (int) ($request['pledgedQuantity'] ?? 0));
+                $workflowRequests[] = [
+                    'id' => (int) ($request['id'] ?? 0),
+                    'reference_number' => (string) ($request['reference'] ?? ''),
+                    'title' => (string) ($request['title'] ?? sisonke_category_label($category) . ' assistance'),
+                    'ward_name' => $ward,
+                    'province' => $province,
+                    'category' => $category,
+                    'status' => $status,
+                    'requested_quantity' => $target,
+                    'pledged_quantity' => max(0, (int) ($request['pledgedQuantity'] ?? 0)),
+                    'delivered_quantity' => max(0, (int) ($request['fulfilledQuantity'] ?? 0)),
+                    'remaining_quantity' => max(0, $target - (int) ($request['fulfilledQuantity'] ?? 0)),
+                    'created_at' => (string) ($request['createdAt'] ?? ''),
+                ];
             }
-            $delivQty = (int) ($d['delivered'] ?? 0);
-            $hh = (int) ($d['householdsReached'] ?? 0);
-            $th = (float) ($d['turnaroundHours'] ?? 12.0);
-            $wardAgg[$ward]['delivered'] += $delivQty;
-            $wardAgg[$ward]['households'] += $hh;
-            $wardAgg[$ward]['turnaroundHours'] += $th;
-            $wardAgg[$ward]['count'] += 1;
-            $c = normalize_category_slug((string) ($d['category'] ?? 'food'));
-            $byCategory[$c] = ($byCategory[$c] ?? 0) + $delivQty;
-            $totalDelivered += $delivQty;
-            $totalHH += $hh;
-            $turnSum += $th;
         }
-        $wards = array_values(array_map(static function (array $w): array {
-            $w['avgTurnaroundHours'] = $w['count'] > 0 ? round($w['turnaroundHours'] / $w['count'], 1) : 0.0;
-            return $w;
-        }, $wardAgg));
+        $recentDeliveries = [];
+        $totalDelivered = 0;
+        $totalHouseholds = 0;
+        $turnSum = 0.0;
+        $verifiedDeliveryCount = 0;
+        foreach (($db['deliveries'] ?? []) as $delivery) {
+            $request = $requestById[(int) ($delivery['requestId'] ?? 0)] ?? [];
+            $category = normalize_category_slug((string) ($delivery['category'] ?? ($request['category'] ?? 'food')));
+            $province = (string) ($request['province'] ?? '');
+            $ward = (string) ($request['ward'] ?? ($delivery['ward'] ?? 'Other Ward'));
+            $categories[$category] = true;
+            if ($categoryFilter !== '' && $categoryFilter !== $category) continue;
+            if ($provinceFilter !== '' && stripos($province, $provinceFilter) === false) continue;
+            $ensureWard($ward, $province);
+            $receipt = strtoupper((string) ($delivery['confirmationStatus'] ?? ''));
+            $verified = in_array($receipt, ['YES', 'PARTIALLY'], true) || ($receipt === '' && !empty($delivery['memberConfirmed']));
+            $receivedQty = $receipt === 'PARTIALLY'
+                ? max(0, (int) ($delivery['actualQuantityReceived'] ?? 0))
+                : max(0, (int) ($delivery['actualQuantityReceived'] ?? ($delivery['delivered'] ?? 0)));
+            if ($verified) {
+                $hours = max(0.0, (float) ($delivery['turnaroundHours'] ?? 0));
+                $wardAgg[$ward]['delivered'] += $receivedQty;
+                $wardAgg[$ward]['households'] += max(0, (int) ($delivery['householdsReached'] ?? 0));
+                $wardAgg[$ward]['deliveries_count']++;
+                $wardAgg[$ward]['turnaround_sum'] += $hours;
+                $wardAgg[$ward]['min_hours'] = $wardAgg[$ward]['min_hours'] === null ? $hours : min($wardAgg[$ward]['min_hours'], $hours);
+                $wardAgg[$ward]['max_hours'] = max($wardAgg[$ward]['max_hours'], $hours);
+                $totalDelivered += $receivedQty;
+                $totalHouseholds += max(0, (int) ($delivery['householdsReached'] ?? 0));
+                $turnSum += $hours;
+                $verifiedDeliveryCount++;
+            }
+            $recentDeliveries[] = [
+                'reference_number' => (string) ($delivery['reference'] ?? ''),
+                'ward_name' => $ward,
+                'province' => $province,
+                'category' => sisonke_category_label($category),
+                'volunteer_name' => (string) ($delivery['volunteerName'] ?? 'Assigned volunteer'),
+                'quantity_dispatched' => max(0, (int) ($delivery['dispatched'] ?? 0)),
+                'quantity_delivered' => max(0, (int) ($delivery['delivered'] ?? 0)),
+                'households_reached' => max(0, (int) ($delivery['householdsReached'] ?? 0)),
+                'turnaround_hours' => (float) ($delivery['turnaroundHours'] ?? 0),
+                'member_confirmed' => $receipt === 'YES' || ($receipt === '' && !empty($delivery['memberConfirmed'])),
+                'receipt_status' => $receipt !== '' ? $receipt : ($verified ? 'YES' : 'PENDING'),
+                'delivered_at' => (string) ($delivery['deliveredAt'] ?? ''),
+            ];
+        }
+        foreach ($wardAgg as &$wardRow) {
+            $wardRow['avg_turnaround_hours'] = $wardRow['deliveries_count'] > 0 ? round($wardRow['turnaround_sum'] / $wardRow['deliveries_count'], 1) : 0.0;
+            $wardRow['min_hours'] = $wardRow['min_hours'] ?? 0;
+            $wardRow['speed_tier'] = $wardRow['avg_turnaround_hours'] <= 24 ? 'fast' : ($wardRow['avg_turnaround_hours'] <= 48 ? 'moderate' : 'slow');
+            $wardRow['fulfilment_rate_pct'] = $wardRow['requested'] > 0 ? (int) round(min(100, $wardRow['delivered'] / $wardRow['requested'] * 100)) : 0;
+            unset($wardRow['turnaround_sum']);
+        }
+        unset($wardRow);
+        $wards = array_values($wardAgg);
+        usort($wards, static fn (array $a, array $b): int => $b['delivered'] <=> $a['delivered']);
+        usort($workflowRequests, static fn (array $a, array $b): int => strcmp($b['created_at'], $a['created_at']));
+        usort($recentDeliveries, static fn (array $a, array $b): int => strcmp($b['delivered_at'], $a['delivered_at']));
+        $totalRequested = array_sum(array_column($wards, 'requested'));
+        $totalPledged = array_sum(array_column($wards, 'pledged'));
+        $verifiedWards = count(array_filter($wards, static fn (array $ward): bool => $ward['deliveries_count'] > 0));
+        $volunteers = array_values(array_map(static fn (array $u): array => [
+            'id' => (int) ($u['id'] ?? 0), 'full_name' => (string) ($u['fullName'] ?? 'Volunteer'),
+            'province' => (string) ($u['province'] ?? ''), 'verification_status' => (string) ($u['verificationStatus'] ?? ''),
+        ], array_filter($db['users'] ?? [], static fn (array $u): bool => normalize_role_slug((string) ($u['role'] ?? '')) === 'volunteer' && ($u['status'] ?? 'active') === 'active')));
+        $avgHours = $verifiedDeliveryCount > 0 ? round($turnSum / $verifiedDeliveryCount, 1) : 0.0;
         json_response([
             'ok' => true,
             'kpis' => [
-                'totalDonationsDelivered' => $totalDelivered,
-                'householdsReached' => $totalHH,
-                'avgTurnaroundHours' => count($deliveries) > 0 ? round($turnSum / count($deliveries), 1) : 0.0,
-                'completionCount' => count($deliveries),
+                'wards_served' => $verifiedWards,
+                'total_wards' => count($wards),
+                'deliveries_count' => $verifiedDeliveryCount,
+                'total_delivered' => $totalDelivered,
+                'total_requested' => $totalRequested,
+                'fulfilment_rate_pct' => $totalRequested > 0 ? (int) round(min(100, $totalDelivered / $totalRequested * 100)) : 0,
+                'total_pledged' => $totalPledged,
+                'avg_turnaround_hours' => $avgHours,
+                'total_households' => $totalHouseholds,
+                'pending_stage1_count' => $pendingStage1,
             ],
             'wards' => $wards,
-            'byCategory' => $byCategory,
-            'deliveries' => $deliveries,
+            'filters' => ['categories' => array_keys($categories), 'provinces' => array_keys($provinces)],
+            'workflow_requests' => $workflowRequests,
+            'recent_deliveries' => array_slice($recentDeliveries, 0, 100),
+            'volunteers' => $volunteers,
         ]);
     }
 

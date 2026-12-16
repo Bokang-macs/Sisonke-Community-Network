@@ -288,11 +288,14 @@
                 <label>Unemployed Adults<input type="number" name="unemployed_members" min="0" value="${Number(hh.unemployed_members || 0)}"></label>
                 <label>Students in Household<input type="number" name="students_in_household" min="0" value="${Number(hh.students_in_household || 0)}"></label>
               </div>
-              <label>Needs Food Assistance?
-                <select name="needs_food_assistance">
-                  <option value="skip" ${hh.needs_food_assistance === null ? 'selected' : ''}>Prefer not to say / Skip</option>
-                  <option value="false" ${hh.needs_food_assistance === false ? 'selected' : ''}>No</option>
-                  <option value="true" ${hh.needs_food_assistance === true ? 'selected' : ''}>Yes, needs assistance</option>
+              <label>What support does your household need?
+                <select name="support_needs">
+                  ${['food','clothing','other','prefer_not_to_say'].map((value) => {
+                    const legacy = hh.needs_food_assistance === true ? 'food' : hh.needs_food_assistance === false ? 'other' : 'prefer_not_to_say';
+                    const selected = hh.support_needs || hh.supportNeeds || legacy;
+                    const labels = { food: 'Food support', clothing: 'Clothing / clothes', other: 'Other support', prefer_not_to_say: 'Prefer not to say' };
+                    return `<option value="${value}" ${selected === value ? 'selected' : ''}>${labels[value]}</option>`;
+                  }).join('')}
                 </select>
               </label>
               <button type="submit" class="btn-teal">Save Household Summary</button>
@@ -461,7 +464,7 @@
             <strong style="font-size:0.86rem">POPIA "My Data" Rights</strong>
             <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
               <button type="button" class="btn-teal" data-settings-export="csv">Download My Data (CSV)</button>
-              <button type="button" class="btn-subtle" data-settings-export="excel">Download Excel (.xlsx)</button>
+              <button type="button" class="btn-subtle" data-settings-export="excel">Download Excel (.xls)</button>
               <button type="button" class="btn-subtle" data-settings-export="pdf">Download PDF (Watermarked)</button>
               <button type="button" id="request-correction-btn" class="btn-gold">Correct My Data</button>
               <button type="button" id="request-deletion-btn" class="btn-subtle" style="color:var(--red)">Delete My Data (Admin Review)</button>
@@ -629,7 +632,6 @@
     container.querySelector('#settings-hh-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(e.target));
-      fd.needs_food_assistance = fd.needs_food_assistance === 'true' ? true : fd.needs_food_assistance === 'false' ? false : 'skip';
       try {
         const res = await core().api('/api/household', { method: 'PUT', body: JSON.stringify(fd) });
         cachedSettingsData.household = res.household;
@@ -879,7 +881,7 @@
               <div class="kpi-card"><span class="kpi-value tabular">${Number(hh.household_size || 1)}</span><span class="kpi-label">Household size</span></div>
               <div class="kpi-card"><span class="kpi-value tabular">${children.length}</span><span class="kpi-label">Registered dependants</span></div>
               <div class="kpi-card"><span class="kpi-value tabular">${Number(hh.students_in_household || 0)}</span><span class="kpi-label">Students in home</span></div>
-              <div class="kpi-card"><span class="kpi-value tabular">${hh.needs_food_assistance === true ? 'Yes' : hh.needs_food_assistance === false ? 'No' : 'Skipped'}</span><span class="kpi-label">Food aid flag</span></div>
+              <div class="kpi-card"><span class="kpi-value tabular">${({ food: 'Food', clothing: 'Clothing', other: 'Other', prefer_not_to_say: 'Not shared' })[hh.support_needs || hh.supportNeeds] || (hh.needs_food_assistance === true ? 'Food' : hh.needs_food_assistance === false ? 'Other' : 'Not shared')}</span><span class="kpi-label">Household support need</span></div>
             </div>
           ` : '<p class="meta-line" style="margin:6px 0 0">No data yet.</p>'}
         </div>

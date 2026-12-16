@@ -4,7 +4,7 @@
  * - Role-aware AI Intelligence Hub (Personal, Donor, Volunteer, Admin Ops)
  * - Community Needs Prediction (Verified Facts vs AI Forecast)
  * - Natural-Language Admin Reports (Tables, Charts, CSV & Print-to-PDF)
- * - Fraud & URL Safety Scanner (Gemini + VirusTotal + OpenPhish)
+ * - Fraud & URL Safety Scanner (local heuristics + configured reputation APIs)
  * - Multilingual 14-Language Translator & AI Usage Monitor
  */
 (function () {
@@ -54,7 +54,7 @@
     const role = user.role || 'community_member';
     const presets = ROLE_PRESETS[role] || ROLE_PRESETS.community_member;
 
-    let statusData = { configured: false, active_model: 'gemini-4-hydrogen', today_requests: 0, daily_cap: 1500, supported_languages: [] };
+    let statusData = { configured: false, model: 'gemini-3.8-flash', today_requests: 0, daily_cap: 1500, supported_languages: [] };
     try {
       statusData = await core().api('/api/ai/status');
     } catch {
@@ -85,9 +85,9 @@
             <div class="ai-meta-line">
               <span>Role: <strong>${esc(user.role_label || role)}</strong></span>
               <span aria-hidden="true">·</span>
-              <span>Model: <strong class="tabular">${esc(statusData.active_model || 'gemini-4-hydrogen')}</strong></span>
+              <span>Model: <strong class="tabular">${esc(statusData.model || 'gemini-3.8-flash')}</strong></span>
               <span aria-hidden="true">·</span>
-              <span>Service: <strong>${statusData.configured ? 'Live Gemini Configured' : 'API Key Not Set in Settings > Secrets'}</strong></span>
+              <span>Service: <strong>${statusData.geminiConfigured ? 'Gemini key configured' : 'Grounded mode · Gemini key missing'}</strong></span>
               <span aria-hidden="true">·</span>
               <span class="tabular">Today: ${statusData.today_requests || 0}/${statusData.daily_cap || 1500} calls</span>
             </div>
@@ -168,7 +168,7 @@
             <textarea name="question" rows="3" required placeholder="Ask a clear question (never include 13-digit ID numbers or passwords)..."></textarea>
           </label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="submit" class="btn-gold">Ask Gemini AI</button>
+            <button type="submit" class="btn-gold">Ask Sisonke AI</button>
             ${presets.map((p) => `<button type="button" class="btn-subtle" data-ai-preset="${esc(p)}">${esc(p.slice(0, 56))}${p.length > 56 ? '…' : ''}</button>`).join('')}
           </div>
         </form>
@@ -189,18 +189,23 @@
       e.preventDefault();
       const q = form.elements.question.value.trim();
       if (!q) return;
-      resultEl.innerHTML = `<div class="ai-response-surface">Analysing verified platform data with Gemini…</div>`;
+      const askButton = form.querySelector('[type="submit"]');
+      askButton.disabled = true;
+      resultEl.innerHTML = `<div class="ai-response-surface">Checking verified Sisonke data…</div>`;
       try {
         const res = await core().api('/api/ai/assistant', {
           method: 'POST',
+          timeoutMs: 55000,
           body: JSON.stringify({ question: q, mode: isAdmin ? 'admin_ops' : 'qa' }),
         });
         resultEl.innerHTML = `
           <div class="ai-response-surface">${esc(res.answer)}</div>
-          <div class="ai-notice-bar">Model: ${esc(res.model || 'gemini-4-hydrogen')} · Grounded in verified Sisonke data only · Do not share passwords or ID numbers.</div>
+          <div class="ai-notice-bar">${res.source === 'gemini' ? `Live Gemini · ${esc(res.model || statusData.model)}` : `Verified-data response · ${esc(res.ai_message || 'Live Gemini unavailable.')}`} · Grounded in approved Sisonke records · Do not share passwords or ID numbers.</div>
         `;
       } catch (err) {
         resultEl.innerHTML = `<div class="ai-warning-box">${esc(err.message)}</div>`;
+      } finally {
+        askButton.disabled = false;
       }
     });
   }
@@ -438,11 +443,11 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">AI Natural-Language Reports &amp; Export</h3>
-            <div class="meta-line">Generate structured operational reports grounded strictly in verified database records, with CSV, Excel (.xlsx) &amp; watermarked PDF export.</div>
+            <div class="meta-line">Generate operational reports grounded in database records, with CSV, Excel-readable .xls, and branded PDF export.</div>
           </div>
           <div class="action-row-inline no-print">
             <button type="button" data-ai-report-export="csv" class="btn-subtle" ${lastReport ? '' : 'disabled'}>Export CSV</button>
-            <button type="button" data-ai-report-export="excel" class="btn-subtle" ${lastReport ? '' : 'disabled'}>Export Excel (.xlsx)</button>
+            <button type="button" data-ai-report-export="excel" class="btn-subtle" ${lastReport ? '' : 'disabled'}>Export Excel (.xls)</button>
             <button type="button" data-ai-report-export="pdf" class="btn-gold" ${lastReport ? '' : 'disabled'}>Export PDF (Watermarked)</button>
           </div>
         </div>
@@ -566,8 +571,8 @@
   function renderAdminSafetyTab(body) {
     body.innerHTML = `
       <div class="card">
-        <h3 class="card-title">AI Fraud Detection &amp; URL Reputation Scanner</h3>
-        <p class="meta-line">Combines deterministic anti-scam rules, VirusTotal &amp; OpenPhish public URL scanning (no private documents uploaded), and Gemini contextual analysis. Flags assist human administrators and never disable accounts automatically.</p>
+        <h3 class="card-title">Fraud Detection &amp; Live URL Reputation</h3>
+        <p class="meta-line">Combines local anti-scam signals with configured VirusTotal and OTX URL reputation checks. Only the public URL is sent to those providers; text stays on Sisonke. Results support human review and never disable accounts automatically.</p>
         <form id="ai-safety-scan-form" class="stack-sm">
           <div class="form-grid">
             <label>Target Type
@@ -606,12 +611,9 @@
               <span>Risk Classification: <strong>${esc(a.risk_classification.replace(/_/g, ' ').toUpperCase())}</strong></span>
               <span aria-hidden="true">·</span>
               <span>Risk Score: <strong class="tabular">${a.risk_score}/100</strong></span>
-              <span aria-hidden="true">·</span>
-              <span>VirusTotal: <strong>${esc(a.virustotal_status)}</strong></span>
-              <span aria-hidden="true">·</span>
-              <span>OpenPhish: <strong>${esc(a.openphish_status)}</strong></span>
             </div>
             <p style="margin:8px 0 4px"><strong>Explanation:</strong> ${esc(a.explanation)}</p>
+            ${(a.provider_results || []).length ? `<ul class="ai-list-clean">${a.provider_results.map((p) => `<li><strong>${esc(p.name)}</strong>: ${esc(p.status)} · ${esc(p.detail)}</li>`).join('')}</ul>` : '<p class="meta-line">No public URL was submitted, so external reputation providers were not queried.</p>'}
             ${(a.indicators || []).length ? `<ul class="ai-list-clean">${a.indicators.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
             <p style="margin:8px 0 0"><strong>Recommended Admin Action:</strong> ${esc(a.recommended_action)}</p>
             <div class="ai-notice-bar">${esc(a.advisory_notice)}</div>

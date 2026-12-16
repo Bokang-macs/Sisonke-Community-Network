@@ -1,15 +1,12 @@
 -- ============================================================================
 -- Sisonke Community Network — schema.sql  (STRUCTURE ONLY: 88 tables, no data)
 -- ============================================================================
--- Compatible with MySQL 8.0+ and MariaDB 10.4+ (XAMPP and InfinityFree).
+-- Compatible with MySQL 8.0+ and MariaDB 10.4+ (including InfinityFree hosting).
 -- Does NOT create or select a database, so it imports into whichever database
 -- you have selected. Import order: 1) schema.sql   2) demo.sql
 --
--- Live (InfinityFree): phpMyAdmin > click your database (if0_..._sisonkecommunitynet)
---                      > Import > schema.sql, then Import > demo.sql.
--- Local (XAMPP):       phpMyAdmin > New > create an empty database (utf8mb4_unicode_ci),
---                      click it > Import > schema.sql, then demo.sql.
---                      Set the same name as DB_NAME in .env.
+-- InfinityFree: select your database in phpMyAdmin, then import schema.sql
+--               followed by demo.sql. Set the same database name in .env.
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -269,7 +266,8 @@ CREATE TABLE IF NOT EXISTS `assistance_requests` (
   FOREIGN KEY (`community_id`) REFERENCES `communities`(`id`),
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`),
   FOREIGN KEY (`category_id`) REFERENCES `resource_categories`(`id`),
-  INDEX `idx_requests_status` (`status`, `urgent`)
+  INDEX `idx_requests_status` (`status`, `urgent`),
+  INDEX `idx_assistance_requests_user` (`user_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `request_reviews` (
@@ -391,11 +389,14 @@ CREATE TABLE IF NOT EXISTS `donation_pledges` (
   `currency_code` CHAR(3) NOT NULL DEFAULT 'ZAR',
   `delivery_method` VARCHAR(80) NULL,
   `notes` TEXT NULL,
-  `status` ENUM('pledged','confirmed','in_transit','received','distributed','cancelled') NOT NULL DEFAULT 'pledged',
+  `status` ENUM('pending_admin','pledged','confirmed','in_transit','received','distributed','cancelled','rejected') NOT NULL DEFAULT 'pending_admin',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_pledges_donor` (`donor_user_id`, `created_at`),
   INDEX `idx_pledges_campaign` (`campaign_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `donation_pledges`
+  MODIFY `status` ENUM('pending_admin','pledged','confirmed','in_transit','received','distributed','cancelled','rejected') NOT NULL DEFAULT 'pending_admin';
 
 CREATE TABLE IF NOT EXISTS `donation_matching_records` (
   `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -442,7 +443,7 @@ CREATE TABLE IF NOT EXISTS `delivery_confirmations` (
   `collected_at` TIMESTAMP NULL,
   `delivered_at` TIMESTAMP NULL,
   `turnaround_hours` DECIMAL(8,2) NULL,
-  `status` ENUM('PLEDGED','CONFIRMED','ACCEPTED','SCHEDULED','IN_TRANSIT','DELIVERED','VERIFIED','COMPLETED','CANCELLED') NOT NULL DEFAULT 'DELIVERED',
+  `status` ENUM('PLEDGED','CONFIRMED','ACCEPTED','SCHEDULED','IN_TRANSIT','DELIVERED','AWAITING_BENEFICIARY_CONFIRMATION','PARTIALLY_RECEIVED','DISPUTED','VERIFIED','COMPLETED','CANCELLED') NOT NULL DEFAULT 'DELIVERED',
   `volunteer_notes` TEXT NULL,
   `member_confirmed` TINYINT(1) NOT NULL DEFAULT 0,
   `member_confirmed_at` TIMESTAMP NULL,
@@ -450,6 +451,40 @@ CREATE TABLE IF NOT EXISTS `delivery_confirmations` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_delivery_ward` (`ward_name`, `delivered_at`),
   INDEX `idx_delivery_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `delivery_confirmations`
+  MODIFY `status` ENUM('PLEDGED','CONFIRMED','ACCEPTED','SCHEDULED','IN_TRANSIT','DELIVERED','AWAITING_BENEFICIARY_CONFIRMATION','PARTIALLY_RECEIVED','DISPUTED','VERIFIED','COMPLETED','CANCELLED') NOT NULL DEFAULT 'DELIVERED';
+
+CREATE TABLE IF NOT EXISTS `beneficiary_delivery_confirmations` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `delivery_id` BIGINT UNSIGNED NOT NULL,
+  `request_id` INT NOT NULL,
+  `beneficiary_user_id` INT NOT NULL,
+  `response` ENUM('YES','PARTIALLY','NO') NOT NULL,
+  `expected_quantity` INT UNSIGNED NOT NULL,
+  `actual_quantity_received` INT UNSIGNED NOT NULL,
+  `feedback` TEXT NULL,
+  `confirmed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_beneficiary_delivery_confirmation` (`delivery_id`),
+  INDEX `idx_beneficiary_confirmation_user` (`beneficiary_user_id`, `confirmed_at`),
+  CONSTRAINT `fk_bdc_delivery` FOREIGN KEY (`delivery_id`) REFERENCES `delivery_confirmations`(`id`),
+  CONSTRAINT `fk_bdc_request` FOREIGN KEY (`request_id`) REFERENCES `assistance_requests`(`id`),
+  CONSTRAINT `fk_bdc_beneficiary` FOREIGN KEY (`beneficiary_user_id`) REFERENCES `users`(`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `delivery_investigations` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `delivery_id` BIGINT UNSIGNED NOT NULL,
+  `opened_by_user_id` INT NOT NULL,
+  `reason` TEXT NOT NULL,
+  `outcome` TEXT NULL,
+  `status` ENUM('OPEN','IN_PROGRESS','RESOLVED') NOT NULL DEFAULT 'OPEN',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `resolved_at` TIMESTAMP NULL,
+  INDEX `idx_delivery_investigations_status` (`status`, `created_at`),
+  CONSTRAINT `fk_di_delivery` FOREIGN KEY (`delivery_id`) REFERENCES `delivery_confirmations`(`id`),
+  CONSTRAINT `fk_di_admin` FOREIGN KEY (`opened_by_user_id`) REFERENCES `users`(`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -522,7 +557,8 @@ CREATE TABLE IF NOT EXISTS `opportunity_applications` (
   `status` ENUM('submitted','shortlisted','withdrawn') NOT NULL DEFAULT 'submitted',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`opportunity_id`) REFERENCES `opportunities`(`id`),
-  FOREIGN KEY (`user_id`) REFERENCES `users`(`id`)
+  FOREIGN KEY (`user_id`) REFERENCES `users`(`id`),
+  INDEX `idx_opportunity_applications_user_status` (`opportunity_id`, `user_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -874,6 +910,7 @@ CREATE TABLE IF NOT EXISTS `households` (
   `adults_count` INT NOT NULL DEFAULT 1,
   `children_count` INT NOT NULL DEFAULT 0,
   `dependants_count` INT NOT NULL DEFAULT 0,
+  `support_needs` ENUM('food','clothing','other','prefer_not_to_say') NOT NULL DEFAULT 'prefer_not_to_say',
   `needs_food_assistance` TINYINT(1) NULL,
   `has_unemployed_members` TINYINT(1) NULL,
   `has_students` TINYINT(1) NULL,
@@ -882,6 +919,20 @@ CREATE TABLE IF NOT EXISTS `households` (
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`head_user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Safely apply schema additions when this file is re-imported into an existing DB.
+SET @sisonke_schema_ddl = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='assistance_requests' AND index_name='idx_assistance_requests_user')=0,'ALTER TABLE `assistance_requests` ADD INDEX `idx_assistance_requests_user` (`user_id`, `created_at`)','SELECT 1');
+PREPARE sisonke_schema_stmt FROM @sisonke_schema_ddl;
+EXECUTE sisonke_schema_stmt;
+DEALLOCATE PREPARE sisonke_schema_stmt;
+SET @sisonke_schema_ddl = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='opportunity_applications' AND index_name='idx_opportunity_applications_user_status')=0,'ALTER TABLE `opportunity_applications` ADD INDEX `idx_opportunity_applications_user_status` (`opportunity_id`, `user_id`, `status`)','SELECT 1');
+PREPARE sisonke_schema_stmt FROM @sisonke_schema_ddl;
+EXECUTE sisonke_schema_stmt;
+DEALLOCATE PREPARE sisonke_schema_stmt;
+SET @sisonke_schema_ddl = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='households' AND column_name='support_needs')=0,'ALTER TABLE `households` ADD COLUMN `support_needs` ENUM(''food'',''clothing'',''other'',''prefer_not_to_say'') NOT NULL DEFAULT ''prefer_not_to_say'' AFTER `dependants_count`','SELECT 1');
+PREPARE sisonke_schema_stmt FROM @sisonke_schema_ddl;
+EXECUTE sisonke_schema_stmt;
+DEALLOCATE PREPARE sisonke_schema_stmt;
 
 CREATE TABLE IF NOT EXISTS `guardians` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,

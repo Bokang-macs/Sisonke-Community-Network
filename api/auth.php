@@ -206,6 +206,24 @@ function api_handle_auth(string $method, string $path, array $body): bool
                 $user['idHash'] = sisonke_hash_id((string) ($body['idNumber'] ?? $body['id_number']));
             }
             $db['users'][] = $user;
+            $householdInput = is_array($body['household'] ?? null) ? $body['household'] : [];
+            if ($householdInput !== []) {
+                $supportNeed = strtolower(trim((string) ($householdInput['support_needs'] ?? 'prefer_not_to_say')));
+                if (!in_array($supportNeed, ['food', 'clothing', 'other', 'prefer_not_to_say'], true)) {
+                    $supportNeed = 'prefer_not_to_say';
+                }
+                $db['households'][(string) $user['id']] = [
+                    'householdSize' => max(1, min(30, (int) ($householdInput['household_size'] ?? 1))),
+                    'adultsCount' => max(1, min(20, (int) ($householdInput['adults_count'] ?? 1))),
+                    'childrenCount' => max(0, min(20, (int) ($householdInput['children_count'] ?? 0))),
+                    'unemployedMembers' => max(0, min(20, (int) ($householdInput['unemployed_members'] ?? 0))),
+                    'studentsInHousehold' => max(0, min(20, (int) ($householdInput['students_in_household'] ?? 0))),
+                    'supportNeeds' => $supportNeed,
+                    'needs_food_assistance' => $supportNeed === 'food' ? true : ($supportNeed === 'prefer_not_to_say' ? null : false),
+                    'children' => [],
+                    'releaseRequests' => [],
+                ];
+            }
             sisonke_append_audit($db, $user, 'USER_REGISTERED', 'user', $user['id'], "Registered {$role} (POPIA v{$policyVersion})");
             return $user;
         });

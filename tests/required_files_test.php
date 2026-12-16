@@ -17,7 +17,6 @@ $root = dirname(__DIR__);
 $required = [
     '.htaccess',
     '.env.example',
-    'router.php',
     'index.php',
     'login.php',
     'logout.php',

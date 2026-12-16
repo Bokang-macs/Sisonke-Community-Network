@@ -50,6 +50,7 @@
   <script src="/js/connectionsHub.js" defer></script>
   <script src="/js/profileLock.js" defer></script>
   <script src="/js/aiHelper.js" defer></script>
+  <script src="/js/liveMotion.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/enhancements.js" defer></script>
   <script src="/js/communityHub.js" defer></script>
@@ -551,11 +552,12 @@
                   </div>
                   <div class="form-grid">
                     <label>Students in Household<input type="number" id="reg-hh-students" min="0" max="20" value="0"></label>
-                    <label>Need Food Assistance?
-                      <select id="reg-hh-food-need">
-                        <option value="skip">Prefer not to say / Skip for now</option>
-                        <option value="no">No</option>
-                        <option value="yes">Yes, household needs food support</option>
+                    <label>What support does your household need?
+                      <select id="reg-hh-food-need" name="support_needs">
+                        <option value="prefer_not_to_say">Prefer not to say</option>
+                        <option value="food">Food support</option>
+                        <option value="clothing">Clothing / clothes</option>
+                        <option value="other">Other support</option>
                       </select>
                     </label>
                   </div>
@@ -741,9 +743,7 @@
             <button type="button" class="nav-item" data-view="admin_approvals"><span class="nav-title">Approvals &amp; Appeals</span><small class="nav-sub">Accept or reject all items</small></button>
             <button type="button" class="nav-item" data-view="household"><span class="nav-title">Household &amp; Dependants</span><small class="nav-sub">Family size &amp; care needs</small></button>
             <button type="button" class="nav-item" data-view="schemes"><span class="nav-title">Schemes Directory</span><small class="nav-sub">Grants &amp; food relief</small></button>
-            <button type="button" class="nav-item" data-view="eligibility"><span class="nav-title">Am I Eligible?</span><small class="nav-sub">Quick grant checker</small></button>
             <button type="button" class="nav-item" data-view="discover"><span class="nav-title">Discover Needs</span><small class="nav-sub">Filter urgent relief calls</small></button>
-            <button type="button" class="nav-item" data-view="needs_search"><span class="nav-title">Needs &amp; Safe Contact</span><small class="nav-sub">Zero-PII search &amp; consent chat</small></button>
             <button type="button" class="nav-item" data-view="communities"><span class="nav-title">Communities &amp; Needs</span><small class="nav-sub">Struggling wards &amp; scores</small></button>
             <button type="button" class="nav-item" data-view="organisations"><span class="nav-title">Organisations &amp; Hubs</span><small class="nav-sub">Verified partner depots</small></button>
             <button type="button" class="nav-item" data-view="assistance"><span class="nav-title">Assistance Queue</span><small class="nav-sub">Incoming community requests</small></button>
